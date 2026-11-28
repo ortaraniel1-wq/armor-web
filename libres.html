@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#16171A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Libres · Armor Market</title>
+<style>
+:root{--yellow:#FDF500;--ink:#16171A;--paper:#fff;--ground:#F3F2EE;--muted:#55554F;--line:#DEDCD4;--ok:#8fd6a0;--warn:#ffe066;--bad:#ef5350;--blue:#99c2f5;--org:#ffcc80;--pur:#ccb3f2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom,0)}
+header{background:var(--ink);color:var(--yellow);padding:calc(14px + env(safe-area-inset-top,0)) 16px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{margin:0;font-size:19px;letter-spacing:.02em}
+header small{color:#cfcfc8;font-weight:400;display:block;font-size:13px}
+header button{background:transparent;border:1px solid #555;color:#ddd;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px}
+main{max-width:640px;margin:0 auto;padding:14px 16px 40px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.card h2{margin:0 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.big{font-size:26px;font-weight:800;margin:2px 0}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.p-ok{background:var(--ok)}.p-warn{background:var(--warn)}.p-bad{background:var(--bad);color:#fff}.p-gray{background:#ddd}
+.login{max-width:360px;margin:12vh auto 0;text-align:center}
+.login input{width:100%;font-size:28px;letter-spacing:.4em;text-align:center;padding:12px;border:2px solid var(--ink);border-radius:12px}
+button.pri{width:100%;margin-top:12px;background:var(--yellow);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:13px;font:800 17px inherit;font-family:inherit}
+button.sec{background:#fff;color:var(--ink);border:1px solid var(--ink);border-radius:10px;padding:9px 12px;font:600 14px inherit;font-family:inherit}
+button.red{border-color:var(--bad);color:var(--bad)}
+.err{color:#b00020;font-weight:600;margin:10px 0}
+.msg{background:#e8f6ec;border:1px solid #b8dfc2;border-radius:10px;padding:10px;margin:0 0 12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{font-size:11px;text-align:center;color:var(--muted);font-weight:700}
+.d{border-radius:8px;border:1px solid var(--line);padding:4px 0;text-align:center;font-size:13px;min-height:44px}
+.d b{display:block;font-size:15px}
+.d.L{background:var(--ok);border-color:#6bbf80}.d.V{background:var(--blue)}.d.P{background:var(--org)}.d.R{background:var(--pur)}.d.C{background:#9ee6e6}.d.F{background:#f2a0a0}
+.d.dim{opacity:.35}
+label{display:block;font-weight:600;margin:10px 0 4px;font-size:14px}
+select,input[type=date],textarea{width:100%;padding:10px;border:1px solid #999;border-radius:10px;font:inherit;font-size:16px;background:#fff}
+textarea{min-height:60px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.sol{border-top:1px solid var(--line);padding:10px 0}
+.sol:first-child{border-top:0}
+.small{font-size:13px;color:var(--muted)}
+.tabs{display:flex;gap:6px;margin:0 0 12px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--ink);background:#fff;border-radius:10px;font:700 14px inherit;font-family:inherit}
+.tabs button.on{background:var(--ink);color:var(--yellow)}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{border:1px solid var(--line);padding:3px 2px;text-align:center}
+th{background:#fafafa}
+td.L{background:var(--ok)}td.V{background:var(--blue)}td.P{background:var(--org)}td.R{background:var(--pur)}td.C{background:#9ee6e6}td.F{background:#f2a0a0}
+.scroll{overflow-x:auto}
+.demo{background:#fff3cd;border:1px solid #e6c200;border-radius:10px;padding:8px 10px;margin:0 0 12px;font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div><h1>LIBRES · ARMOR</h1><small id="quien"></small></div><button id="salir" hidden>Salir</button></header>
+<main id="app"></main>
+<script>
+/* URL de la aplicación web de Apps Script (se pega aquí al desplegarla). Vacía = modo demostración. */
+var API_URL='https://script.google.com/macros/s/AKfycbyjoSUJAur8YR5UJO_97gtFyJNNTexScFSoZo4z0oSbrwmrRuhxQTwUMMBcTFPpxlor/exec';
+
+var app=document.getElementById('app'),quien=document.getElementById('quien'),salir=document.getElementById('salir');
+var PIN='';try{PIN=localStorage.getItem('libres_pin')||'';}catch(e){}
+var DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fecha(f){var d=new Date(f+'T12:00:00');return DIAS[d.getDay()]+' '+('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2);}
+
+/* ---------- modo demostración (sin servidor) ---------- */
+function demoHoy(){var d=new Date();return d.toISOString().slice(0,10);}
+function demoMas(n){var d=new Date(Date.now()+n*86400000);return d.toISOString().slice(0,10);}
+var DEMO={sol:[]};
+function demo(p){
+  return new Promise(function(res){setTimeout(function(){
+    if(p.pin==='111111'||p.pin==='222222'){
+      if(p.accion==='yo'){
+        var dias=[];for(var i=0;i<60;i++){var f=demoMas(i),dw=new Date(f+'T12:00:00').getDay();dias.push({f:f,c:(i%7===1?'L':'')});}
+        return res({ok:true,nombre:p.pin==='222222'?'Raniel (encargado)':'Wilmer',sede:'Boleíta',rol:p.pin==='222222'?'ENCARGADO':'EMPLEADO',hoy:demoHoy(),minFecha:demoMas(14),antelacion:14,ultimoLibre:demoMas(-6),diasSeguidos:6,maxDias:7,dias:dias,solicitudes:DEMO.sol});
+      }
+      if(p.accion==='pedir'){DEMO.sol.unshift({id:'S'+Date.now(),creada:demoHoy(),tipo:p.tipo,actual:p.actual,nueva:p.nueva,motivo:p.motivo,estado:'PENDIENTE',avisos:''});return res({ok:true,avisos:[]});}
+      if(p.accion==='cancelar'){DEMO.sol.forEach(function(s){if(s.id===p.id)s.estado='CANCELADA';});return res({ok:true});}
+      if(p.accion==='panel'){return res({ok:true,hoy:demoHoy(),nombres:['Aníbal','Diego','Wilmer'],sedes:['Boleíta','Boleíta','Boleíta'],equipo:[{nombre:'Wilmer',sede:'Boleíta',dias:19,estado:'ROJO: dar libre',proximo:demoMas(1)},{nombre:'Diego',sede:'Boleíta',dias:6,estado:'AMARILLO: atención',proximo:demoMas(2)},{nombre:'Aníbal',sede:'Boleíta',dias:3,estado:'VERDE: ok',proximo:demoMas(5)}],dias:[0,1,2,3,4,5,6].map(function(i){return {f:demoMas(i),c:[i===1?'L':'',i===2?'L':'',i===0?'L':'']};}),pendientes:DEMO.sol.filter(function(s){return s.estado==='PENDIENTE';}).map(function(s){s.persona='Wilmer';s.sede='Boleíta';return s;}),recientes:[]});}
+      if(p.accion==='resolver'){DEMO.sol.forEach(function(s){if(s.id===p.id)s.estado=p.decision==='APROBAR'?'APROBADA':'RECHAZADA';});return res({ok:true});}
+    }
+    res({ok:false,error:'PIN incorrecto (demo: 111111 empleado, 222222 encargado)'});
+  },250);});
+}
+function api(p){
+  p.pin=PIN;
+  if(!API_URL)return demo(p);
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)}).then(function(r){return r.json();}).catch(function(){return {ok:false,error:'Sin conexión. Intenta de nuevo.'};});
+}
+
+/* ---------- pantallas ---------- */
+function pantallaLogin(err){
+  quien.textContent='';salir.hidden=true;
+  app.innerHTML=(API_URL?'':'<div class="demo">MODO DEMOSTRACIÓN: PIN 111111 = empleado, 222222 = encargado.</div>')+
+  '<div class="login"><h2 style="margin:0 0 6px">Entrar</h2><p class="small">Escribe tu PIN de 6 dígitos</p>'+
+  '<input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" type="password" placeholder="••••••">'+
+  (err?'<div class="err">'+esc(err)+'</div>':'')+'<button class="pri" id="entrar">Entrar</button></div>';
+  var inp=document.getElementById('pin');
+  function go(){PIN=inp.value.trim();if(PIN.length!==6){pantallaLogin('El PIN tiene 6 dígitos');return;}cargar();}
+  document.getElementById('entrar').onclick=go;inp.onkeydown=function(e){if(e.key==='Enter')go();};inp.focus();
+}
+function cargar(){
+  app.innerHTML='<p class="small" style="text-align:center;margin-top:30vh">Cargando…</p>';
+  api({accion:'yo'}).then(function(r){
+    if(!r.ok){PIN='';try{localStorage.removeItem('libres_pin');}catch(e){}pantallaLogin(r.error);return;}
+    try{localStorage.setItem('libres_pin',PIN);}catch(e){}
+    quien.innerHTML=esc(r.nombre)+'<small>'+esc(r.sede)+'</small>';salir.hidden=false;
+    if(r.rol==='ENCARGADO')vistaEncargado();else vistaEmpleado(r);
+  });
+}
+salir.onclick=function(){PIN='';try{localStorage.removeItem('libres_pin');}catch(e){}pantallaLogin();};
+
+function estadoRacha(d,max){if(d==null)return '<span class="pill p-gray">sin dato</span>';if(d>=max)return '<span class="pill p-bad">'+d+' días seguidos: te toca libre</span>';if(d>=max-1)return '<span class="pill p-warn">'+d+' días seguidos</span>';return '<span class="pill p-ok">'+d+' días seguidos</span>';}
+function calendario(dias){
+  if(!dias.length)return '';
+  var h='<div class="cal">'+DIAS.map(function(x){return '<div class="h">'+x+'</div>';}).join('');
+  var first=new Date(dias[0].f+'T12:00:00').getDay();for(var i=0;i<first;i++)h+='<div></div>';
+  dias.forEach(function(d){var c=d.c;h+='<div class="d '+esc(c)+'"><b>'+Number(d.f.slice(8))+'</b>'+(c?esc(c):'&nbsp;')+'</div>';});
+  return h+'</div><p class="small">L libre · V vacaciones · P permiso · R reposo · C compensatorio</p>';
+}
+
+function vistaEmpleado(r){
+  var libres=r.dias.filter(function(d){return d.c==='L'&&d.f>=r.minFecha;});
+  var prox=r.dias.filter(function(d){return d.c==='L';})[0];
+  var h='<div id="aviso"></div>'+
+  '<div class="card"><h2>Tu próximo libre</h2><div class="big">'+(prox?esc(fecha(prox.f)):'—')+'</div>'+estadoRacha(r.diasSeguidos,r.maxDias)+'</div>'+
+  '<div class="card"><h2>Tu calendario (60 días)</h2>'+calendario(r.dias)+'</div>'+
+  '<div class="card"><h2>Pedir un cambio</h2><p class="small">Se piden con <b>'+r.antelacion+' días de antelación</b>: solo desde el <b>'+esc(fecha(r.minFecha))+'</b> en adelante. El encargado la aprueba o la rechaza.</p>'+
+  '<label>Qué quieres pedir</label><select id="tipo"><option value="CAMBIO">Mover uno de mis libres</option><option value="PERMISO">Un permiso (día que no trabajo)</option></select>'+
+  '<div id="bloqueActual"><label>Libre que quieres mover</label><select id="actual">'+(libres.length?libres.map(function(d){return '<option value="'+d.f+'">'+esc(fecha(d.f))+'</option>';}).join(''):'<option value="">No tienes libres con esa antelación</option>')+'</select></div>'+
+  '<label id="etNueva">Nuevo día libre</label><input type="date" id="nueva" min="'+r.minFecha+'">'+
+  '<label>Motivo</label><textarea id="motivo" maxlength="200" placeholder="Cuéntale al encargado por qué"></textarea>'+
+  '<button class="pri" id="enviar">Enviar solicitud</button><div id="err" class="err"></div></div>'+
+  '<div class="card"><h2>Mis solicitudes</h2><div id="sols"></div></div>';
+  app.innerHTML=h;
+  var tipo=document.getElementById('tipo');
+  tipo.onchange=function(){var c=tipo.value==='CAMBIO';document.getElementById('bloqueActual').hidden=!c;document.getElementById('etNueva').textContent=c?'Nuevo día libre':'Día del permiso';};
+  pintarSols(r.solicitudes);
+  document.getElementById('enviar').onclick=function(){
+    var err=document.getElementById('err');err.textContent='';
+    var p={accion:'pedir',tipo:tipo.value,actual:document.getElementById('actual').value,nueva:document.getElementById('nueva').value,motivo:document.getElementById('motivo').value};
+    if(!p.nueva){err.textContent='Elige la fecha.';return;}
+    if(p.tipo==='CAMBIO'&&!p.actual){err.textContent='No tienes un libre que se pueda mover.';return;}
+    this.disabled=true;var b=this;
+    api(p).then(function(x){b.disabled=false;if(!x.ok){err.textContent=x.error;return;}
+      document.getElementById('aviso').innerHTML='<div class="msg">Solicitud enviada. El encargado te responde pronto.'+(x.avisos&&x.avisos.length?'<br>Ojo: '+esc(x.avisos.join(' ')):'')+'</div>';
+      window.scrollTo(0,0);cargar();});
+  };
+}
+function pintarSols(l){
+  var el=document.getElementById('sols');
+  if(!l.length){el.innerHTML='<p class="small">Aún no has pedido nada.</p>';return;}
+  el.innerHTML=l.map(function(s){
+    var pill=s.estado==='APROBADA'?'p-ok':s.estado==='RECHAZADA'?'p-bad':s.estado==='PENDIENTE'?'p-warn':'p-gray';
+    return '<div class="sol"><div class="row"><b>'+(s.tipo==='CAMBIO'?'Mover libre '+esc(fecha(s.actual))+' → '+esc(fecha(s.nueva)):'Permiso '+esc(fecha(s.nueva)))+'</b><span class="pill '+pill+'">'+esc(s.estado)+'</span></div>'+
+    '<div class="small">'+esc(s.motivo)+(s.nota?'<br>Encargado: '+esc(s.nota):'')+'</div>'+
+    (s.estado==='PENDIENTE'?'<button class="sec red" data-id="'+esc(s.id)+'" style="margin-top:6px">Cancelar</button>':'')+'</div>';
+  }).join('');
+  [].slice.call(el.querySelectorAll('button[data-id]')).forEach(function(b){b.onclick=function(){api({accion:'cancelar',id:b.dataset.id}).then(function(){cargar();});};});
+}
+
+function vistaEncargado(){
+  app.innerHTML='<p class="small" style="text-align:center;margin-top:30vh">Cargando panel…</p>';
+  api({accion:'panel'}).then(function(r){
+    if(!r.ok){pantallaLogin(r.error);return;}
+    var tab='pend';
+    function pintar(){
+      var h='<div class="tabs"><button data-t="pend" class="'+(tab==='pend'?'on':'')+'">Solicitudes ('+r.pendientes.length+')</button><button data-t="eq" class="'+(tab==='eq'?'on':'')+'">Equipo</button></div>';
+      if(tab==='pend'){
+        h+=r.pendientes.length?r.pendientes.map(function(s){
+          return '<div class="card"><div class="row"><b>'+esc(s.persona)+'</b><span class="small">'+esc(s.sede)+'</span></div>'+
+          '<div style="margin:6px 0">'+(s.tipo==='CAMBIO'?'Mover libre <b>'+esc(fecha(s.actual))+'</b> → <b>'+esc(fecha(s.nueva))+'</b>':'Permiso el <b>'+esc(fecha(s.nueva))+'</b>')+'</div>'+
+          '<div class="small">Motivo: '+esc(s.motivo)+'</div>'+(s.avisos?'<div class="err" style="font-size:13px">'+esc(s.avisos)+'</div>':'')+
+          '<label>Nota (opcional)</label><input type="text" id="n_'+esc(s.id)+'" style="width:100%;padding:9px;border:1px solid #999;border-radius:8px;font-size:16px">'+
+          '<div class="row" style="margin-top:8px"><button class="pri" style="margin:0" data-a="APROBAR" data-id="'+esc(s.id)+'">Aprobar</button><button class="sec red" style="width:40%" data-a="RECHAZAR" data-id="'+esc(s.id)+'">Rechazar</button></div><div class="err" id="e_'+esc(s.id)+'"></div></div>';
+        }).join(''):'<div class="card"><p class="small" style="margin:0">No hay solicitudes pendientes.</p></div>';
+        if(r.recientes.length)h+='<div class="card"><h2>Resueltas</h2>'+r.recientes.map(function(s){return '<div class="sol"><b>'+esc(s.persona)+'</b> · '+(s.tipo==='CAMBIO'?esc(fecha(s.actual))+' → '+esc(fecha(s.nueva)):'permiso '+esc(fecha(s.nueva)))+' · <span class="small">'+esc(s.estado)+'</span></div>';}).join('')+'</div>';
+      }else{
+        h+='<div class="card"><h2>Días sin libre</h2>'+r.equipo.map(function(e){var c=/ROJO/.test(e.estado)?'p-bad':/AMARILLO/.test(e.estado)?'p-warn':/VERDE/.test(e.estado)?'p-ok':'p-gray';return '<div class="row sol"><span><b>'+esc(e.nombre)+'</b> <span class="small">'+esc(e.sede)+'</span></span><span class="pill '+c+'">'+esc(e.dias)+' d · '+esc(e.estado.split(':')[0])+'</span></div>';}).join('')+'</div>'+
+        '<div class="card"><h2>Próximos 20 días</h2><div class="scroll"><table><tr><th></th>'+r.dias.map(function(d){return '<th>'+esc(fecha(d.f)).replace(' ','<br>')+'</th>';}).join('')+'</tr>'+
+        r.nombres.map(function(n,i){return '<tr><th style="text-align:left;white-space:nowrap">'+esc(n)+'</th>'+r.dias.map(function(d){var c=d.c[i];return '<td class="'+esc(c)+'">'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+'</table></div><p class="small">Para cambiar un día directamente, edítalo en la hoja de Google (hoja CALENDARIO).</p></div>';
+      }
+      app.innerHTML=h;
+      [].slice.call(app.querySelectorAll('.tabs button')).forEach(function(b){b.onclick=function(){tab=b.dataset.t;pintar();};});
+      [].slice.call(app.querySelectorAll('button[data-a]')).forEach(function(b){b.onclick=function(){
+        var id=b.dataset.id,nota=document.getElementById('n_'+id).value;b.disabled=true;
+        api({accion:'resolver',id:id,decision:b.dataset.a,nota:nota}).then(function(x){
+          if(!x.ok){b.disabled=false;var e=document.getElementById('e_'+id);e.textContent=x.error;
+            if(x.forzable){var f=document.createElement('button');f.className='sec red';f.textContent='Aprobar igual (forzar)';f.onclick=function(){api({accion:'resolver',id:id,decision:'APROBAR',nota:nota,forzar:true}).then(function(){vistaEncargado();});};e.appendChild(document.createElement('br'));e.appendChild(f);}
+            return;}
+          vistaEncargado();});
+      };});
+    }
+    pintar();
+  });
+}
+
+if(PIN)cargar();else pantallaLogin();
+</script>
+</body>
+</html>
