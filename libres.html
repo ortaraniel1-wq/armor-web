@@ -79,13 +79,15 @@ function demo(p){
     if(p.pin==='111111'||p.pin==='222222'){
       if(p.accion==='yo'){
         var dias=[];for(var i=0;i<60;i++){var f=demoMas(i),dw=new Date(f+'T12:00:00').getDay();dias.push({f:f,c:(i%7===1?'L':'')});}
-        return res({ok:true,nombre:p.pin==='222222'?'Raniel (encargado)':'Wilmer',sede:'Boleíta',rol:p.pin==='222222'?'ENCARGADO':'EMPLEADO',hoy:demoHoy(),minFecha:demoMas(14),antelacion:14,ultimoLibre:demoMas(-6),diasSeguidos:6,maxDias:7,dias:dias,solicitudes:DEMO.sol});
+        if(!DEMO.avisoLeido&&p.pin==='111111')DEMO.avisos=[{msg:'Hola Wilmer, por la llegada de carga el lun 08/12 tu libre de ese día se corrió al sáb 12/12. Gracias por tu apoyo.'}];
+        return res({ok:true,avisos:(DEMO.avisoLeido?[]:(DEMO.avisos||[])),nombre:p.pin==='222222'?'Raniel (encargado)':'Wilmer',sede:'Boleíta',rol:p.pin==='222222'?'ENCARGADO':'EMPLEADO',hoy:demoHoy(),minFecha:demoMas(14),antelacion:14,ultimoLibre:demoMas(-6),diasSeguidos:6,maxDias:7,dias:dias,solicitudes:DEMO.sol});
       }
       if(p.accion==='pedir'){DEMO.sol.unshift({id:'S'+Date.now(),creada:demoHoy(),tipo:p.tipo,actual:p.actual,nueva:p.nueva,motivo:p.motivo,estado:'PENDIENTE',avisos:''});return res({ok:true,avisos:[]});}
       if(p.accion==='cancelar'){DEMO.sol.forEach(function(s){if(s.id===p.id)s.estado='CANCELADA';});return res({ok:true});}
       if(p.accion==='panel'){return res({ok:true,hoy:demoHoy(),cargas:DEMO.cargas||[],nombres:['Aníbal','Diego','Wilmer'],sedes:['Boleíta','Boleíta','Boleíta'],equipo:[{nombre:'Wilmer',sede:'Boleíta',dias:19,estado:'ROJO: dar libre',proximo:demoMas(1)},{nombre:'Diego',sede:'Boleíta',dias:6,estado:'AMARILLO: atención',proximo:demoMas(2)},{nombre:'Aníbal',sede:'Boleíta',dias:3,estado:'VERDE: ok',proximo:demoMas(5)}],dias:[0,1,2,3,4,5,6].map(function(i){return {f:demoMas(i),c:[i===1?'L':'',i===2?'L':'',i===0?'L':'']};}),pendientes:DEMO.sol.filter(function(s){return s.estado==='PENDIENTE';}).map(function(s){s.persona='Wilmer';s.sede='Boleíta';return s;}),recientes:[]});}
-      if(p.accion==='carga'){return res({ok:true,movidos:[{nombre:'Wilmer',sede:'Boleíta',de:p.fecha,a:demoMas(3),racha:6},{nombre:'Brayan',sede:'Boleíta',de:p.fecha,a:demoMas(4),racha:5}],sinSolucion:['Manuel (Chaguaramos)'],texto:'Por llegada de carga el '+p.fecha+' nadie libra.\n\n- Wilmer (Boleíta): su libre pasa al '+demoMas(3)+'\n- Brayan (Boleíta): su libre pasa al '+demoMas(4)+'\n\nSIN DÍA ASIGNADO (decide tú): Manuel (Chaguaramos)'});}
+      if(p.accion==='carga'){return res({ok:true,movidos:[{nombre:'Wilmer',sede:'Boleíta',de:p.fecha,a:demoMas(3),racha:6,tel:'584149602354',msg:'Hola Wilmer, por la llegada de carga el '+p.fecha+' tu libre de ese día se corrió al '+demoMas(3)+'. Gracias por tu apoyo.'},{nombre:'Brayan',sede:'Boleíta',de:p.fecha,a:demoMas(4),racha:5,tel:'',msg:'Hola Brayan, por la llegada de carga el '+p.fecha+' tu libre se corrió al '+demoMas(4)+'.'}],sinSolucion:['Manuel (Chaguaramos)'],sinDetalle:[{nombre:'Manuel',tel:'',msg:'Hola Manuel, tu libre de ese día se canceló. Te aviso en cuanto te asigne otro día.'}],texto:'Por llegada de carga el '+p.fecha+' nadie libra.\n\n- Wilmer (Boleíta): su libre pasa al '+demoMas(3)+'\n- Brayan (Boleíta): su libre pasa al '+demoMas(4)+'\n\nSIN DÍA ASIGNADO (decide tú): Manuel (Chaguaramos)'});}
       if(p.accion==='quitar_carga'){return res({ok:true});}
+      if(p.accion==='avisos_leidos'){DEMO.avisoLeido=true;return res({ok:true});}
       if(p.accion==='resolver'){DEMO.sol.forEach(function(s){if(s.id===p.id)s.estado=p.decision==='APROBAR'?'APROBADA':'RECHAZADA';});return res({ok:true});}
     }
     res({ok:false,error:'PIN incorrecto (demo: 111111 empleado, 222222 encargado)'});
@@ -131,7 +133,7 @@ function calendario(dias){
 function vistaEmpleado(r){
   var libres=r.dias.filter(function(d){return d.c==='L'&&d.f>=r.minFecha;});
   var prox=r.dias.filter(function(d){return d.c==='L';})[0];
-  var h='<div id="aviso"></div>'+((r.cargas&&r.cargas.length)?'<div class="msg" style="background:#fff3e0;border-color:#ffb74d"><b>Días de carga:</b> '+r.cargas.map(function(f){return esc(fecha(f));}).join(', ')+'. Ese día nadie libra.</div>':'')+
+  var h='<div id="aviso"></div>'+((r.avisos&&r.avisos.length)?'<div class="msg" id="avisosCarga" style="background:#fff3e0;border-color:#ffb74d"><b>Aviso del encargado</b>'+r.avisos.map(function(a){return '<p style="margin:6px 0">'+esc(a.msg)+'</p>';}).join('')+'<button class="sec" id="entendido">Entendido</button></div>':'')+((r.cargas&&r.cargas.length)?'<div class="msg" style="background:#fff3e0;border-color:#ffb74d"><b>Días de carga:</b> '+r.cargas.map(function(f){return esc(fecha(f));}).join(', ')+'. Ese día nadie libra.</div>':'')+
   '<div class="card"><h2>Tu próximo libre</h2><div class="big">'+(prox?esc(fecha(prox.f)):'—')+'</div>'+estadoRacha(r.diasSeguidos,r.maxDias)+'</div>'+
   '<div class="card"><h2>Tu calendario (60 días)</h2>'+calendario(r.dias)+'</div>'+
   '<div class="card"><h2>Pedir un cambio</h2><p class="small">Se piden con <b>'+r.antelacion+' días de antelación</b>: solo desde el <b>'+esc(fecha(r.minFecha))+'</b> en adelante. El encargado la aprueba o la rechaza.</p>'+
@@ -142,6 +144,8 @@ function vistaEmpleado(r){
   '<button class="pri" id="enviar">Enviar solicitud</button><div id="err" class="err"></div></div>'+
   '<div class="card"><h2>Mis solicitudes</h2><div id="sols"></div></div>';
   app.innerHTML=h;
+  var ent=document.getElementById('entendido');
+  if(ent)ent.onclick=function(){api({accion:'avisos_leidos'}).then(function(){var b=document.getElementById('avisosCarga');if(b)b.remove();});};
   var tipo=document.getElementById('tipo');
   tipo.onchange=function(){var c=tipo.value==='CAMBIO';document.getElementById('bloqueActual').hidden=!c;document.getElementById('etNueva').textContent=c?'Nuevo día libre':'Día del permiso';};
   pintarSols(r.solicitudes);
@@ -186,11 +190,14 @@ function vistaEncargado(){
         }).join(''):'<div class="card"><p class="small" style="margin:0">No hay solicitudes pendientes.</p></div>';
         if(r.recientes.length)h+='<div class="card"><h2>Resueltas</h2>'+r.recientes.map(function(s){return '<div class="sol"><b>'+esc(s.persona)+'</b> · '+(s.tipo==='CAMBIO'?esc(fecha(s.actual))+' → '+esc(fecha(s.nueva)):'permiso '+esc(fecha(s.nueva)))+' · <span class="small">'+esc(s.estado)+'</span></div>';}).join('')+'</div>';
       }else if(tab==='carga'){
-        h+='<div class="card"><h2>Día de carga</h2><p class="small">Marca el día en que llega carga: nadie podrá pedir libre ese día y los libres que ya estaban se mueven solos al mejor día cercano (primero a quienes llevan más días sin libre).</p>'+
+        h+='<div class="card"><h2>Día de carga</h2><p class="small">Marca el día en que llega carga a <b>Boleíta y Chaguaramos</b> (La Guaira no se ve afectada): nadie de esas sedes podrá pedir libre ese día y los libres que ya estaban se mueven solos al mejor día cercano (primero a quienes llevan más días sin libre).</p>'+
         '<label>Fecha</label><input type="date" id="cfecha" min="'+r.hoy+'"><label>Nota (opcional)</label><input type="text" id="cnota" maxlength="120" placeholder="Ej: contenedor Heinz" style="width:100%;padding:10px;border:1px solid #999;border-radius:10px;font-size:16px">'+
         '<button class="pri" id="cmarcar">Marcar día de carga</button><div class="err" id="cerr"></div></div>';
         if(ultimaCarga){
-          h+='<div class="card"><h2>Resultado</h2>'+(ultimaCarga.movidos.length?ultimaCarga.movidos.map(function(m){return '<div class="sol"><b>'+esc(m.nombre)+'</b> <span class="small">'+esc(m.sede)+'</span><br>Su libre del '+esc(fecha(m.de))+' pasa al <b>'+esc(fecha(m.a))+'</b>'+(m.racha>7?' <span class="pill p-warn">'+m.racha+' días seguidos</span>':'')+'</div>';}).join(''):'<p class="small">Nadie tenía libre ese día.</p>')+
+          function wa(m){return m.tel?'<a class="sec" style="display:inline-block;text-decoration:none;margin-top:6px" target="_blank" rel="noopener" href="https://wa.me/'+esc(m.tel)+'?text='+encodeURIComponent(m.msg)+'">Enviar por WhatsApp</a>':'<span class="small">Sin teléfono en la hoja (PINES, columna E)</span>';}
+          h+='<div class="card"><h2>Avisar a cada persona</h2>'+(ultimaCarga.movidos.length?ultimaCarga.movidos.map(function(m){return '<div class="sol"><b>'+esc(m.nombre)+'</b> <span class="small">'+esc(m.sede)+'</span><br>Su libre del '+esc(fecha(m.de))+' pasa al <b>'+esc(fecha(m.a))+'</b>'+(m.racha>7?' <span class="pill p-warn">'+m.racha+' días seguidos</span>':'')+'<div class="small" style="margin:4px 0">'+esc(m.msg)+'</div>'+wa(m)+'</div>';}).join(''):'<p class="small">Nadie tenía libre ese día.</p>')+
+          (ultimaCarga.sinDetalle&&ultimaCarga.sinDetalle.length?ultimaCarga.sinDetalle.map(function(m){return '<div class="sol"><b>'+esc(m.nombre)+'</b> <span class="pill p-bad">sin día asignado</span><div class="small" style="margin:4px 0">'+esc(m.msg)+'</div>'+wa(m)+'</div>';}).join(''):'')+
+          '<p class="small">Además, cada empleado verá este aviso al entrar a la app.</p></div><div class="card"><h2>Resultado</h2>'+
           (ultimaCarga.sinSolucion.length?'<div class="err">Sin día asignado (decide tú): '+esc(ultimaCarga.sinSolucion.join(', '))+'</div>':'')+
           '<label>Texto para el grupo de WhatsApp</label><textarea class="txt" id="ctexto" readonly>'+esc(ultimaCarga.texto)+'</textarea><button class="sec" id="ccopiar" style="margin-top:6px">Copiar texto</button></div>';
         }
