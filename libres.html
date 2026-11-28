@@ -34,6 +34,9 @@ button.red{border-color:var(--bad);color:var(--bad)}
 .d b{display:block;font-size:15px}
 .d.L{background:var(--ok);border-color:#6bbf80}.d.V{background:var(--blue)}.d.P{background:var(--org)}.d.R{background:var(--pur)}.d.C{background:#9ee6e6}.d.F{background:#f2a0a0}
 .d.dim{opacity:.35}
+.d.K{background:#ffb74d;border-color:#e65100;font-weight:700}
+td.K{background:#ffb74d}
+textarea.txt{min-height:120px;font-size:14px}
 label{display:block;font-weight:600;margin:10px 0 4px;font-size:14px}
 select,input[type=date],textarea{width:100%;padding:10px;border:1px solid #999;border-radius:10px;font:inherit;font-size:16px;background:#fff}
 textarea{min-height:60px}
@@ -79,7 +82,9 @@ function demo(p){
       }
       if(p.accion==='pedir'){DEMO.sol.unshift({id:'S'+Date.now(),creada:demoHoy(),tipo:p.tipo,actual:p.actual,nueva:p.nueva,motivo:p.motivo,estado:'PENDIENTE',avisos:''});return res({ok:true,avisos:[]});}
       if(p.accion==='cancelar'){DEMO.sol.forEach(function(s){if(s.id===p.id)s.estado='CANCELADA';});return res({ok:true});}
-      if(p.accion==='panel'){return res({ok:true,hoy:demoHoy(),nombres:['Aníbal','Diego','Wilmer'],sedes:['Boleíta','Boleíta','Boleíta'],equipo:[{nombre:'Wilmer',sede:'Boleíta',dias:19,estado:'ROJO: dar libre',proximo:demoMas(1)},{nombre:'Diego',sede:'Boleíta',dias:6,estado:'AMARILLO: atención',proximo:demoMas(2)},{nombre:'Aníbal',sede:'Boleíta',dias:3,estado:'VERDE: ok',proximo:demoMas(5)}],dias:[0,1,2,3,4,5,6].map(function(i){return {f:demoMas(i),c:[i===1?'L':'',i===2?'L':'',i===0?'L':'']};}),pendientes:DEMO.sol.filter(function(s){return s.estado==='PENDIENTE';}).map(function(s){s.persona='Wilmer';s.sede='Boleíta';return s;}),recientes:[]});}
+      if(p.accion==='panel'){return res({ok:true,hoy:demoHoy(),cargas:DEMO.cargas||[],nombres:['Aníbal','Diego','Wilmer'],sedes:['Boleíta','Boleíta','Boleíta'],equipo:[{nombre:'Wilmer',sede:'Boleíta',dias:19,estado:'ROJO: dar libre',proximo:demoMas(1)},{nombre:'Diego',sede:'Boleíta',dias:6,estado:'AMARILLO: atención',proximo:demoMas(2)},{nombre:'Aníbal',sede:'Boleíta',dias:3,estado:'VERDE: ok',proximo:demoMas(5)}],dias:[0,1,2,3,4,5,6].map(function(i){return {f:demoMas(i),c:[i===1?'L':'',i===2?'L':'',i===0?'L':'']};}),pendientes:DEMO.sol.filter(function(s){return s.estado==='PENDIENTE';}).map(function(s){s.persona='Wilmer';s.sede='Boleíta';return s;}),recientes:[]});}
+      if(p.accion==='carga'){return res({ok:true,movidos:[{nombre:'Wilmer',sede:'Boleíta',de:p.fecha,a:demoMas(3),racha:6},{nombre:'Brayan',sede:'Boleíta',de:p.fecha,a:demoMas(4),racha:5}],sinSolucion:['Manuel (Chaguaramos)'],texto:'Por llegada de carga el '+p.fecha+' nadie libra.\n\n- Wilmer (Boleíta): su libre pasa al '+demoMas(3)+'\n- Brayan (Boleíta): su libre pasa al '+demoMas(4)+'\n\nSIN DÍA ASIGNADO (decide tú): Manuel (Chaguaramos)'});}
+      if(p.accion==='quitar_carga'){return res({ok:true});}
       if(p.accion==='resolver'){DEMO.sol.forEach(function(s){if(s.id===p.id)s.estado=p.decision==='APROBAR'?'APROBADA':'RECHAZADA';});return res({ok:true});}
     }
     res({ok:false,error:'PIN incorrecto (demo: 111111 empleado, 222222 encargado)'});
@@ -87,7 +92,7 @@ function demo(p){
 }
 function api(p){
   p.pin=PIN;
-  if(!API_URL)return demo(p);
+  if(!API_URL||location.search.indexOf('demo=1')>=0)return demo(p);
   return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)}).then(function(r){return r.json();}).catch(function(){return {ok:false,error:'Sin conexión. Intenta de nuevo.'};});
 }
 
@@ -118,14 +123,14 @@ function calendario(dias){
   if(!dias.length)return '';
   var h='<div class="cal">'+DIAS.map(function(x){return '<div class="h">'+x+'</div>';}).join('');
   var first=new Date(dias[0].f+'T12:00:00').getDay();for(var i=0;i<first;i++)h+='<div></div>';
-  dias.forEach(function(d){var c=d.c;h+='<div class="d '+esc(c)+'"><b>'+Number(d.f.slice(8))+'</b>'+(c?esc(c):'&nbsp;')+'</div>';});
-  return h+'</div><p class="small">L libre · V vacaciones · P permiso · R reposo · C compensatorio</p>';
+  dias.forEach(function(d){var c=d.c;h+='<div class="d '+esc(c)+(d.b?' K':'')+'"><b>'+Number(d.f.slice(8))+'</b>'+(d.b?'CARGA':(c?esc(c):'&nbsp;'))+'</div>';});
+  return h+'</div><p class="small">L libre · V vacaciones · P permiso · R reposo · C compensatorio · CARGA día de carga (nadie libra)</p>';
 }
 
 function vistaEmpleado(r){
   var libres=r.dias.filter(function(d){return d.c==='L'&&d.f>=r.minFecha;});
   var prox=r.dias.filter(function(d){return d.c==='L';})[0];
-  var h='<div id="aviso"></div>'+
+  var h='<div id="aviso"></div>'+((r.cargas&&r.cargas.length)?'<div class="msg" style="background:#fff3e0;border-color:#ffb74d"><b>Días de carga:</b> '+r.cargas.map(function(f){return esc(fecha(f));}).join(', ')+'. Ese día nadie libra.</div>':'')+
   '<div class="card"><h2>Tu próximo libre</h2><div class="big">'+(prox?esc(fecha(prox.f)):'—')+'</div>'+estadoRacha(r.diasSeguidos,r.maxDias)+'</div>'+
   '<div class="card"><h2>Tu calendario (60 días)</h2>'+calendario(r.dias)+'</div>'+
   '<div class="card"><h2>Pedir un cambio</h2><p class="small">Se piden con <b>'+r.antelacion+' días de antelación</b>: solo desde el <b>'+esc(fecha(r.minFecha))+'</b> en adelante. El encargado la aprueba o la rechaza.</p>'+
@@ -143,6 +148,7 @@ function vistaEmpleado(r){
     var err=document.getElementById('err');err.textContent='';
     var p={accion:'pedir',tipo:tipo.value,actual:document.getElementById('actual').value,nueva:document.getElementById('nueva').value,motivo:document.getElementById('motivo').value};
     if(!p.nueva){err.textContent='Elige la fecha.';return;}
+    if((r.cargas||[]).indexOf(p.nueva)>=0){err.textContent='Ese día es de carga: no se pueden pedir libres.';return;}
     if(p.tipo==='CAMBIO'&&!p.actual){err.textContent='No tienes un libre que se pueda mover.';return;}
     this.disabled=true;var b=this;
     api(p).then(function(x){b.disabled=false;if(!x.ok){err.textContent=x.error;return;}
@@ -166,9 +172,9 @@ function vistaEncargado(){
   app.innerHTML='<p class="small" style="text-align:center;margin-top:30vh">Cargando panel…</p>';
   api({accion:'panel'}).then(function(r){
     if(!r.ok){pantallaLogin(r.error);return;}
-    var tab='pend';
+    var tab='pend',ultimaCarga=null;
     function pintar(){
-      var h='<div class="tabs"><button data-t="pend" class="'+(tab==='pend'?'on':'')+'">Solicitudes ('+r.pendientes.length+')</button><button data-t="eq" class="'+(tab==='eq'?'on':'')+'">Equipo</button></div>';
+      var h='<div class="tabs"><button data-t="pend" class="'+(tab==='pend'?'on':'')+'">Solicitudes ('+r.pendientes.length+')</button><button data-t="eq" class="'+(tab==='eq'?'on':'')+'">Equipo</button><button data-t="carga" class="'+(tab==='carga'?'on':'')+'">Carga</button></div>';
       if(tab==='pend'){
         h+=r.pendientes.length?r.pendientes.map(function(s){
           return '<div class="card"><div class="row"><b>'+esc(s.persona)+'</b><span class="small">'+esc(s.sede)+'</span></div>'+
@@ -178,6 +184,16 @@ function vistaEncargado(){
           '<div class="row" style="margin-top:8px"><button class="pri" style="margin:0" data-a="APROBAR" data-id="'+esc(s.id)+'">Aprobar</button><button class="sec red" style="width:40%" data-a="RECHAZAR" data-id="'+esc(s.id)+'">Rechazar</button></div><div class="err" id="e_'+esc(s.id)+'"></div></div>';
         }).join(''):'<div class="card"><p class="small" style="margin:0">No hay solicitudes pendientes.</p></div>';
         if(r.recientes.length)h+='<div class="card"><h2>Resueltas</h2>'+r.recientes.map(function(s){return '<div class="sol"><b>'+esc(s.persona)+'</b> · '+(s.tipo==='CAMBIO'?esc(fecha(s.actual))+' → '+esc(fecha(s.nueva)):'permiso '+esc(fecha(s.nueva)))+' · <span class="small">'+esc(s.estado)+'</span></div>';}).join('')+'</div>';
+      }else if(tab==='carga'){
+        h+='<div class="card"><h2>Día de carga</h2><p class="small">Marca el día en que llega carga: nadie podrá pedir libre ese día y los libres que ya estaban se mueven solos al mejor día cercano (primero a quienes llevan más días sin libre).</p>'+
+        '<label>Fecha</label><input type="date" id="cfecha" min="'+r.hoy+'"><label>Nota (opcional)</label><input type="text" id="cnota" maxlength="120" placeholder="Ej: contenedor Heinz" style="width:100%;padding:10px;border:1px solid #999;border-radius:10px;font-size:16px">'+
+        '<button class="pri" id="cmarcar">Marcar día de carga</button><div class="err" id="cerr"></div></div>';
+        if(ultimaCarga){
+          h+='<div class="card"><h2>Resultado</h2>'+(ultimaCarga.movidos.length?ultimaCarga.movidos.map(function(m){return '<div class="sol"><b>'+esc(m.nombre)+'</b> <span class="small">'+esc(m.sede)+'</span><br>Su libre del '+esc(fecha(m.de))+' pasa al <b>'+esc(fecha(m.a))+'</b>'+(m.racha>7?' <span class="pill p-warn">'+m.racha+' días seguidos</span>':'')+'</div>';}).join(''):'<p class="small">Nadie tenía libre ese día.</p>')+
+          (ultimaCarga.sinSolucion.length?'<div class="err">Sin día asignado (decide tú): '+esc(ultimaCarga.sinSolucion.join(', '))+'</div>':'')+
+          '<label>Texto para el grupo de WhatsApp</label><textarea class="txt" id="ctexto" readonly>'+esc(ultimaCarga.texto)+'</textarea><button class="sec" id="ccopiar" style="margin-top:6px">Copiar texto</button></div>';
+        }
+        if(r.cargas&&r.cargas.length)h+='<div class="card"><h2>Días de carga marcados</h2>'+r.cargas.map(function(f){return '<div class="row sol"><b>'+esc(fecha(f))+'</b><button class="sec red" data-q="'+esc(f)+'">Quitar</button></div>';}).join('')+'<p class="small">Quitar el bloqueo no devuelve los libres que ya se movieron.</p></div>';
       }else{
         h+='<div class="card"><h2>Días sin libre</h2>'+r.equipo.map(function(e){var c=/ROJO/.test(e.estado)?'p-bad':/AMARILLO/.test(e.estado)?'p-warn':/VERDE/.test(e.estado)?'p-ok':'p-gray';return '<div class="row sol"><span><b>'+esc(e.nombre)+'</b> <span class="small">'+esc(e.sede)+'</span></span><span class="pill '+c+'">'+esc(e.dias)+' d · '+esc(e.estado.split(':')[0])+'</span></div>';}).join('')+'</div>'+
         '<div class="card"><h2>Próximos 20 días</h2><div class="scroll"><table><tr><th></th>'+r.dias.map(function(d){return '<th>'+esc(fecha(d.f)).replace(' ','<br>')+'</th>';}).join('')+'</tr>'+
@@ -185,6 +201,20 @@ function vistaEncargado(){
       }
       app.innerHTML=h;
       [].slice.call(app.querySelectorAll('.tabs button')).forEach(function(b){b.onclick=function(){tab=b.dataset.t;pintar();};});
+      var cm=document.getElementById('cmarcar');
+      if(cm)cm.onclick=function(){
+        var f=document.getElementById('cfecha').value,err=document.getElementById('cerr');err.textContent='';
+        if(!f){err.textContent='Elige la fecha.';return;}
+        if(!window.confirm('¿Marcar el '+fecha(f)+' como día de carga? Se moverán los libres de ese día y nadie podrá pedirlo.'))return;
+        cm.disabled=true;
+        api({accion:'carga',fecha:f,nota:document.getElementById('cnota').value}).then(function(x){
+          cm.disabled=false;if(!x.ok){err.textContent=x.error;return;}
+          ultimaCarga=x;api({accion:'panel'}).then(function(n){if(n.ok){r.cargas=n.cargas;r.equipo=n.equipo;r.dias=n.dias;}pintar();});
+        });
+      };
+      var cc=document.getElementById('ccopiar');
+      if(cc)cc.onclick=function(){var t=document.getElementById('ctexto');t.select();try{navigator.clipboard.writeText(t.value);}catch(e){document.execCommand('copy');}cc.textContent='Copiado';};
+      [].slice.call(app.querySelectorAll('button[data-q]')).forEach(function(b){b.onclick=function(){api({accion:'quitar_carga',fecha:b.dataset.q}).then(function(){api({accion:'panel'}).then(function(n){if(n.ok)r.cargas=n.cargas;pintar();});});};});
       [].slice.call(app.querySelectorAll('button[data-a]')).forEach(function(b){b.onclick=function(){
         var id=b.dataset.id,nota=document.getElementById('n_'+id).value;b.disabled=true;
         api({accion:'resolver',id:id,decision:b.dataset.a,nota:nota}).then(function(x){
