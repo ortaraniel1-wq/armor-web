@@ -242,19 +242,38 @@ function verTab(t){
 /* ================= PEDIR ================= */
 let M=null, filas=[], todas=[], rubroSel='', datosAct={};
 let ediciones = store.get('ed') || {};
+function nBarra(b){ const d=String(b==null?'':b).replace(/\D/g,'').replace(/^0+/,''); return d.length>=6?d:''; }   // solo dígitos, sin ceros a la izquierda
+function nDesc(t){ return String(t==null?'':t).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]/g,''); }
+function parecido(x,y){   // ¿dos descripciones hablan del mismo producto? (comparte al menos la mitad de sus palabras)
+  const tk=t=>new Set(String(t).toUpperCase().match(/[A-Z0-9]{3,}/g)||[]), A=tk(x), B=tk(y);
+  if (!A.size||!B.size) return false;
+  let n=0; A.forEach(w=>{ if(B.has(w)) n++; });
+  return n/Math.min(A.size,B.size)>=0.5;
+}
+/* Cada sede se indexa por barra normalizada, por código y por descripción exacta.
+   Los productos SIN barra ya no se descartan: cada uno es su propio renglón. */
 function agrupar(json){
   const c={}; json.cols.forEach((n,i)=>c[n]=i);
-  const m=new Map();
+  const lista=[], pb=new Map(), pc=new Map(), pd=new Map();
   for (const r of json.items){
-    const barra=String(r[c.barra]||'').trim();
-    if (barra.length<6) continue;
-    let g=m.get(barra);
-    if (!g){ g={barra, stock:0, desc:'', linea:'', mejor:-1e9}; m.set(barra,g); }
+    const braw=String(r[c.barra]||'').trim(), nb=nBarra(braw), cod=String(r[c.codigo]);
+    let g=nb?pb.get(nb):null;
+    if (!g){ g={barra:nb?braw:'', nb, stock:0, desc:'', linea:'', mejor:-1e9, ncod:0, cods:[]}; lista.push(g); if (nb) pb.set(nb,g); }
     const s=Number(r[c.stock_total])||0;
-    g.stock+=s;
+    g.stock+=s; g.ncod++; g.cods.push(cod); pc.set(cod,g);
     if (s>g.mejor || !g.desc){ g.mejor=s; g.desc=String(r[c.descripcion]).trim(); g.linea=r[c.linea]; g.codigo=r[c.codigo]; g.unidad=uniN(c.unidad!==undefined?r[c.unidad]:''); g.equi=c.equi_uni1!==undefined?(Number(r[c.equi_uni1])||0):0; }
   }
-  return m;
+  for (const g of lista){ g.nd=nDesc(g.desc); if (g.nd.length>=12) pd.set(g.nd, pd.has(g.nd)?null:g); }   // null = descripción repetida (ambigua)
+  return {lista, pb, pc, pd};
+}
+/* Busca en la sede X el mismo producto que g (de la sede G): 1) misma barra, 2) mismo código (solo Chaguaramos↔La Guaira, que comparten códigos, y con descripción parecida), 3) misma descripción exacta */
+function buscar(X, sedeG, sedeX, g){
+  if (g.nb){ const h=X.pb.get(g.nb); if (h) return h; }
+  if (sedeG!=='BOLEITA' && sedeX!=='BOLEITA'){
+    for (const cod of g.cods){ const h=X.pc.get(cod); if (h && parecido(h.desc,g.desc)) return h; }
+  }
+  if (g.nd && g.nd.length>=12){ const h=X.pd.get(g.nd); if (h) return h; }
+  return null;
 }
 async function cargarInventario(){
   const jsons=await Promise.all(Object.entries(SEDES).map(async ([k,s])=>{
@@ -279,16 +298,20 @@ function calcular(){
   rubroSel='';
   const D=M[dest], [k1,k2]=otras, A=M[k1], B2=M[k2];
   filas=[]; todas=[];
-  for (const barra of new Set([...A.keys(), ...B2.keys()])){
-    const d=D.get(barra);
-    const tengo=d?d.stock:0;
-    const a=A.get(barra), b=B2.get(barra), sa=a?a.stock:0, sb=b?b.stock:0;
+  const pares=[], usadosB=new Set();
+  for (const a of A.lista){ const b=buscar(B2,k1,k2,a); if (b) usadosB.add(b); pares.push([a,b]); }
+  for (const b of B2.lista){ if (!usadosB.has(b)) pares.push([null,b]); }
+  for (const [a,b] of pares){
+    const d=(a?buscar(D,k1,dest,a):null) || (b?buscar(D,k2,dest,b):null);
+    const tengo=d?d.stock:0, sa=a?a.stock:0, sb=b?b.stock:0;
     if (d && ['SERV','MINER'].includes(d.linea)) continue;
     const hay=sa>0||sb>0;                                   // ¿alguna otra sede tiene existencia?
     const origen=hay ? (sa>=sb?k1:k2) : (a?k1:k2), o=origen===k1?a:b;
+    const barra=(a&&a.barra)||(b&&b.barra)||'', sinBarra=!barra;
     const of={}; of[k1]=a?{stock:a.stock, cod:a.codigo, uni:a.unidad||'', equi:a.equi||0}:null; of[k2]=b?{stock:b.stock, cod:b.codigo, uni:b.unidad||'', equi:b.equi||0}:null;
-    const f={ k:dest+'|'+barra, barra, desc:(d||o).desc,
-      rubro: d?(RUBROS[d.linea]||RUBROS[o.linea]||'OTROS'):noCod(),
+    const f={ k:dest+'|'+(barra||('S'+origen+o.codigo)), barra, sinBarra, desc:(d||o).desc,
+      rubro: d?(RUBROS[d.linea]||RUBROS[o.linea]||'OTROS'):(sinBarra?'SIN BARRA · VERIFICAR EN '+SEDES[dest].nombre.toUpperCase():noCod()),
+      noExiste:!d&&!sinBarra, verificar:!d&&sinBarra, ncod:Math.max(a?a.ncod:0,b?b.ncod:0),
       codB: d?d.codigo:'—', origen, otras, of, tengo, sinOtras:!hay };
     f.txt=(f.desc+' '+barra+' '+f.codB+' '+(a?a.codigo:'')+' '+(b?b.codigo:'')).toUpperCase();   // la búsqueda entiende el código de CUALQUIER sede
     todas.push(f);
@@ -326,7 +349,8 @@ function pintarRubros(){
   const og=$('#origen').value, cnt={};
   filas.forEach(f=>{ if(f.tengo<=0 && (!og||f.origen===og)) cnt[f.rubro]=(cnt[f.rubro]||0)+1 });
   const total=Object.values(cnt).reduce((a,b)=>a+b,0), NC=noCod();
-  const orden=Object.keys(cnt).sort((a,b)=>(a===NC)-(b===NC) || cnt[b]-cnt[a]);
+  const marca=r=>r===NC||r.startsWith('SIN BARRA');
+  const orden=Object.keys(cnt).sort((a,b)=>marca(a)-marca(b) || cnt[b]-cnt[a]);
   $('#rubros').innerHTML=`<span class="chip ${!rubroSel?'on':''}" data-r="">Todos <small>${total}</small></span>`+
     orden.map(r=>`<span class="chip ${rubroSel===r?'on':''}" data-r="${r}">${r} <small>${cnt[r]}</small></span>`).join('');
   $('#rubros').querySelectorAll('.chip').forEach(ch=>ch.onclick=()=>{ rubroSel=ch.dataset.r; pintarRubros(); pintar(); });
@@ -334,8 +358,8 @@ function pintarRubros(){
 function pintar(){
   const v=visibles().map(vistaFila), LIM=600;
   $('#cuerpo').innerHTML=v.slice(0,LIM).map(f=>`<tr data-b="${esc(f.k)}" class="${cant(f)>0?'sel':''}">
-      <td>${esc(f.desc)} ${f.rubro===noCod()?'<span class="tag r">crear código</span>':''}${f.tengo>0?` <span class="tag">Aquí hay ${f.tengo}</span>`:''}${f.sinOtras?' <span class="tag r">Sin existencia en otras sedes</span>':''}</td>
-      <td class="cod">${esc(f.codB)}</td><td class="cod">${esc(f.barra)}</td>
+      <td>${esc(f.desc)} ${f.noExiste?'<span class="tag r">crear código</span>':''}${f.verificar?`<span class="tag r">sin barra: verificar código en ${SEDES[destino()].nombre}</span>`:''}${f.ncod>1?` <span class="tag">${f.ncod} códigos con esta barra</span>`:''}${f.tengo>0?` <span class="tag">Aquí hay ${f.tengo}</span>`:''}${f.sinOtras?' <span class="tag r">Sin existencia en otras sedes</span>':''}</td>
+      <td class="cod">${esc(f.codB)}</td><td class="cod">${f.barra?esc(f.barra):'<span class="tag">sin barra</span>'}</td>
       <td><span class="sede">${SEDES[f.origen].nombre}</span><br><span class="cod">cód. ${esc(f.codO)}</span>${f.otro>0?`<br><span class="tag">${SEDES[f.otraSede].nombre}: ${f.otro}</span>`:''}</td>
       <td class="num">${dispTxt(f)}</td>
       <td class="num"><span class="step"><button type="button" data-d="-1" aria-label="menos">−</button><input type="number" inputmode="numeric" min="0" max="${f.disp}" value="${cant(f)}"${f.disp<=0?' disabled':''}><button type="button" data-d="1" aria-label="más">+</button></span></td></tr>`).join('')+
