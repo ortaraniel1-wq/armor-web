@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#16171A">
+<title>Libres cajeras · Armor Market</title>
+<style>
+:root{--yellow:#FDF500;--ink:#16171A;--paper:#fff;--ground:#F3F2EE;--muted:#55554F;--line:#DEDCD4;--ok:#8fd6a0;--warn:#ffe066;--bad:#ef5350}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom,0)}
+header{background:var(--ink);color:var(--yellow);padding:calc(14px + env(safe-area-inset-top,0)) 16px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{margin:0;font-size:19px;letter-spacing:.02em}
+header small{color:#cfcfc8;font-weight:400;display:block;font-size:13px}
+header button{background:transparent;border:1px solid #555;color:#ddd;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px}
+main{max-width:640px;margin:0 auto;padding:14px 16px 40px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+.card h2{margin:0 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.big{font-size:24px;font-weight:800;margin:2px 0}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.p-ok{background:var(--ok)}.p-warn{background:var(--warn)}.p-bad{background:var(--bad);color:#fff}.p-gray{background:#ddd}
+.login{max-width:360px;margin:12vh auto 0;text-align:center}
+.login input{width:100%;font-size:28px;letter-spacing:.4em;text-align:center;padding:12px;border:2px solid var(--ink);border-radius:12px}
+button.pri{width:100%;margin-top:12px;background:var(--yellow);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:13px;font:800 17px inherit;font-family:inherit}
+button.sec{background:#fff;color:var(--ink);border:1px solid var(--ink);border-radius:10px;padding:9px 12px;font:600 14px inherit;font-family:inherit}
+button.red{border-color:var(--bad);color:var(--bad)}
+.err{color:#b00020;font-weight:600;margin:10px 0}
+.msg{background:#e8f6ec;border:1px solid #b8dfc2;border-radius:10px;padding:10px;margin:0 0 12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{font-size:11px;text-align:center;color:var(--muted);font-weight:700}
+.d{border-radius:8px;border:1px solid var(--line);padding:4px 0;text-align:center;font-size:12px;min-height:44px}
+.d b{display:block;font-size:15px}
+.d.L{background:var(--ok);border-color:#6bbf80}
+label{display:block;font-weight:600;margin:10px 0 4px;font-size:14px}
+select,input[type=date],input[type=text],textarea{width:100%;padding:10px;border:1px solid #999;border-radius:10px;font:inherit;font-size:16px;background:#fff}
+textarea{min-height:60px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.sol{border-top:1px solid var(--line);padding:10px 0}
+.sol:first-child{border-top:0}
+.small{font-size:13px;color:var(--muted)}
+.tabs{display:flex;gap:6px;margin:0 0 12px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--ink);background:#fff;border-radius:10px;font:700 14px inherit;font-family:inherit}
+.tabs button.on{background:var(--ink);color:var(--yellow)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border:1px solid var(--line);padding:4px 3px;text-align:center}
+th{background:#fafafa}
+td.low{background:#f2a0a0;font-weight:700}
+.scroll{overflow-x:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div><h1>LIBRES · CAJERAS</h1><small id="quien"></small></div><button id="salir" hidden>Salir</button></header>
+<main id="app"></main>
+<script>
+/* URL de la aplicación web de Apps Script (se pega aquí al desplegar cajas_api.gs). */
+var API_URL='https://script.google.com/macros/s/AKfycbzYS9ReInTh5qlYdJYPO6gi4i0tn1OQJbBmAgMybO81GA-VUmilyc2QTnjguadj5puTLA/exec';
+
+var app=document.getElementById('app'),quien=document.getElementById('quien'),salir=document.getElementById('salir');
+var PIN='';try{PIN=localStorage.getItem('cajas_pin')||'';}catch(e){}
+var DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function fecha(f){var d=new Date(f+'T12:00:00');return DIAS[d.getDay()]+' '+('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2);}
+function api(p){
+  p.pin=PIN;
+  if(!API_URL)return Promise.resolve({ok:false,error:'La app todavía no está conectada.'});
+  return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)}).then(function(r){return r.json();}).catch(function(){return {ok:false,error:'Sin conexión. Intenta de nuevo.'};});
+}
+function pantallaLogin(err){
+  quien.textContent='';salir.hidden=true;
+  app.innerHTML='<div class="login"><h2 style="margin:0 0 6px">Entrar</h2><p class="small">Escribe tu PIN de 6 dígitos</p>'+
+  '<input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" type="password" placeholder="••••••">'+
+  (err?'<div class="err">'+esc(err)+'</div>':'')+'<button class="pri" id="entrar">Entrar</button></div>';
+  var inp=document.getElementById('pin');
+  function go(){PIN=inp.value.trim();if(PIN.length!==6){pantallaLogin('El PIN tiene 6 dígitos');return;}cargar();}
+  document.getElementById('entrar').onclick=go;inp.onkeydown=function(e){if(e.key==='Enter')go();};inp.focus();
+}
+var YO=null,TAB='libre';
+function cargar(){
+  app.innerHTML='<p class="small" style="text-align:center;margin-top:30vh">Cargando…</p>';
+  api({accion:'yo'}).then(function(r){
+    if(!r.ok){PIN='';try{localStorage.removeItem('cajas_pin');}catch(e){}pantallaLogin(r.error);return;}
+    try{localStorage.setItem('cajas_pin',PIN);}catch(e){}
+    YO=r;quien.innerHTML=esc(r.nombre)+'<small>'+esc(r.sede)+(r.encargada?' · encargada':'')+'</small>';salir.hidden=false;
+    if(!r.enHorario)TAB='panel';
+    pintar();
+  });
+}
+salir.onclick=function(){PIN='';try{localStorage.removeItem('cajas_pin');}catch(e){}pantallaLogin();};
+
+function pintar(){
+  var h='';
+  if(YO.encargada&&YO.enHorario)h+='<div class="tabs"><button data-t="libre" class="'+(TAB==='libre'?'on':'')+'">Mi libre</button><button data-t="panel" class="'+(TAB==='panel'?'on':'')+'">Panel</button></div>';
+  app.innerHTML=h+'<div id="cont"></div>';
+  [].slice.call(app.querySelectorAll('.tabs button')).forEach(function(b){b.onclick=function(){TAB=b.dataset.t;pintar();};});
+  if(TAB==='panel'&&YO.encargada)vistaPanel();else vistaCajera();
+}
+
+function vistaCajera(){
+  var r=YO,c=document.getElementById('cont');
+  var libres=r.dias.filter(function(d){return d.c==='L'&&d.f>=r.minFecha;});
+  var trabaja=r.dias.filter(function(d){return d.c!=='L'&&d.f>=r.minFecha;});
+  var libreSem=r.semana.filter(function(x){return x.v==='LIBRE';}).map(function(x){return x.d;}).join(' y ');
+  var prox=r.dias.filter(function(d){return d.c==='L';})[0];
+  var cal='<div class="cal">'+DIAS.map(function(x){return '<div class="h">'+x+'</div>';}).join('');
+  var first=new Date(r.dias[0].f+'T12:00:00').getDay();for(var i=0;i<first;i++)cal+='<div></div>';
+  r.dias.forEach(function(d){cal+='<div class="d '+(d.c==='L'?'L':'')+'"><b>'+Number(d.f.slice(8))+'</b>'+(d.c==='L'?'LIBRE':'&nbsp;')+'</div>';});
+  cal+='</div>';
+  c.innerHTML='<div id="aviso"></div>'+
+  '<div class="card"><h2>Tu libre</h2><div class="big">'+esc(libreSem||'—')+'</div><div class="small">Tu próximo libre: <b>'+(prox?esc(fecha(prox.f)):'—')+'</b></div></div>'+
+  '<div class="card"><h2>Tu calendario (6 semanas)</h2>'+cal+'</div>'+
+  '<div class="card"><h2>Pedir un cambio</h2><p class="small">Mueve <b>uno</b> de tus libres a otro día. Se pide con <b>'+r.antelacion+' días de antelación</b> (desde el <b>'+esc(fecha(r.minFecha))+'</b>) y el nuevo día debe quedar a máximo '+r.maxDias+' días del actual. La encargada lo aprueba o lo rechaza.</p>'+
+  '<label>Libre que quieres mover</label><select id="actual">'+(libres.length?libres.map(function(d){return '<option value="'+d.f+'">'+esc(fecha(d.f))+'</option>';}).join(''):'<option value="">No tienes libres con esa antelación</option>')+'</select>'+
+  '<label>Nuevo día libre (un día que trabajas)</label><select id="nueva">'+trabaja.map(function(d){return '<option value="'+d.f+'">'+esc(fecha(d.f))+'</option>';}).join('')+'</select>'+
+  '<label>Motivo</label><textarea id="motivo" maxlength="200" placeholder="Cuéntale a la encargada por qué"></textarea>'+
+  '<button class="pri" id="enviar">Enviar solicitud</button><div id="err" class="err"></div></div>'+
+  '<div class="card"><h2>Mis solicitudes</h2><div id="sols"></div></div>';
+  pintarSols(r.solicitudes||[]);
+  document.getElementById('enviar').onclick=function(){
+    var err=document.getElementById('err');err.textContent='';
+    var p={accion:'pedir',actual:document.getElementById('actual').value,nueva:document.getElementById('nueva').value,motivo:document.getElementById('motivo').value};
+    if(!p.actual||!p.nueva){err.textContent='Elige las dos fechas.';return;}
+    var b=this;b.disabled=true;
+    api(p).then(function(x){b.disabled=false;if(!x.ok){err.textContent=x.error;return;}
+      cargar();setTimeout(function(){var a=document.getElementById('aviso');if(a){a.innerHTML='<div class="msg">Solicitud enviada. La encargada te responde pronto.'+(x.avisos&&x.avisos.length?'<br>Ojo: '+esc(x.avisos.join(' ')):'')+'</div>';}window.scrollTo(0,0);},700);});
+  };
+}
+function pintarSols(l){
+  var el=document.getElementById('sols');
+  if(!l.length){el.innerHTML='<p class="small">Aún no has pedido nada.</p>';return;}
+  el.innerHTML=l.map(function(s){
+    var pill=s.estado==='APROBADA'?'p-ok':s.estado==='RECHAZADA'?'p-bad':s.estado==='PENDIENTE'?'p-warn':'p-gray';
+    return '<div class="sol"><div class="row"><b>'+esc(fecha(s.actual))+' → '+esc(fecha(s.nueva))+'</b><span class="pill '+pill+'">'+esc(s.estado)+'</span></div>'+
+    '<div class="small">'+esc(s.motivo)+(s.nota?'<br>Encargada: '+esc(s.nota):'')+'</div>'+
+    (s.estado==='PENDIENTE'?'<button class="sec red" data-id="'+esc(s.id)+'" style="margin-top:6px">Cancelar</button>':'')+'</div>';
+  }).join('');
+  [].slice.call(el.querySelectorAll('button[data-id]')).forEach(function(b){b.onclick=function(){api({accion:'cancelar',id:b.dataset.id}).then(function(){cargar();});};});
+}
+
+function vistaPanel(){
+  var c=document.getElementById('cont');
+  c.innerHTML='<p class="small" style="text-align:center;margin-top:20vh">Cargando panel…</p>';
+  api({accion:'panel'}).then(function(r){
+    if(!r.ok){c.innerHTML='<div class="err">'+esc(r.error)+'</div>';return;}
+    var h='<div class="card"><h2>Solicitudes pendientes ('+r.pendientes.length+')</h2>';
+    h+=r.pendientes.length?r.pendientes.map(function(s){
+      return '<div class="sol"><div class="row"><b>'+esc(s.nombre)+'</b><span class="small">'+esc(s.sede)+'</span></div>'+
+      '<div style="margin:6px 0">Mover libre <b>'+esc(fecha(s.actual))+'</b> → <b>'+esc(fecha(s.nueva))+'</b></div>'+
+      '<div class="small">Motivo: '+esc(s.motivo)+'</div>'+(s.aviso?'<div class="err" style="font-size:13px">'+esc(s.aviso)+'</div>':'')+
+      '<label>Nota (opcional)</label><input type="text" id="n_'+esc(s.id)+'" maxlength="200">'+
+      '<div class="row" style="margin-top:8px"><button class="pri" style="margin:0" data-a="APROBAR" data-id="'+esc(s.id)+'">Aprobar</button><button class="sec red" style="width:40%" data-a="RECHAZAR" data-id="'+esc(s.id)+'">Rechazar</button></div><div class="err" id="e_'+esc(s.id)+'"></div></div>';
+    }).join(''):'<p class="small" style="margin:0">No hay solicitudes pendientes.</p>';
+    h+='</div>';
+    h+='<div class="card"><h2>Cajeras trabajando (14 días)</h2><div class="scroll"><table><tr><th>Día</th><th>Boleíta<br><span class="small">mín '+r.min.BOLEITA+'</span></th><th>Chaguaramos<br><span class="small">mín '+r.min.CHAGUARAMOS+'</span></th><th>La Guaira<br><span class="small">mín '+r.min['LA GUAIRA']+'</span></th></tr>'+
+    r.cobertura.map(function(d){return '<tr><td>'+esc(fecha(d.f))+'</td><td class="'+(d.BOLEITA<r.min.BOLEITA?'low':'')+'">'+d.BOLEITA+'</td><td class="'+(d.CHAGUARAMOS<r.min.CHAGUARAMOS?'low':'')+'">'+d.CHAGUARAMOS+'</td><td class="'+(d['LA GUAIRA']<r.min['LA GUAIRA']?'low':'')+'">'+d['LA GUAIRA']+'</td></tr>';}).join('')+'</table></div><p class="small">Rojo = por debajo del mínimo.</p></div>';
+    if(r.recientes.length)h+='<div class="card"><h2>Resueltas</h2>'+r.recientes.map(function(s){return '<div class="sol"><b>'+esc(s.nombre)+'</b> · '+esc(fecha(s.actual))+' → '+esc(fecha(s.nueva))+' · <span class="pill '+(s.estado==='APROBADA'?'p-ok':s.estado==='RECHAZADA'?'p-bad':'p-gray')+'">'+esc(s.estado)+'</span>'+(s.por?'<div class="small">por '+esc(s.por)+(s.nota?': '+esc(s.nota):'')+'</div>':'')+'</div>';}).join('')+'</div>';
+    c.innerHTML=h;
+    [].slice.call(c.querySelectorAll('button[data-a]')).forEach(function(b){b.onclick=function(){
+      var id=b.dataset.id,nota=document.getElementById('n_'+id).value;b.disabled=true;
+      api({accion:'resolver',id:id,decision:b.dataset.a,nota:nota}).then(function(x){
+        if(!x.ok){b.disabled=false;var e=document.getElementById('e_'+id);e.textContent=x.error;
+          if(x.forzable){var f=document.createElement('button');f.className='sec red';f.textContent='Aprobar igual (forzar)';f.onclick=function(){api({accion:'resolver',id:id,decision:'APROBAR',nota:nota,forzar:true}).then(function(){vistaPanel();});};e.appendChild(document.createElement('br'));e.appendChild(f);}
+          return;}
+        vistaPanel();});
+    };});
+  });
+}
+if(PIN)cargar();else pantallaLogin();
+</script>
+</body>
+</html>
