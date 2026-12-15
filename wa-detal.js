@@ -5,7 +5,7 @@
 (function(){
   if (window.__waDetal) return; window.__waDetal = true;
   var SEDES = [
-    { n: 'Boleíta',     t: '0424-1450311', w: '584241450311', d: 'Caracas' },
+    { n: 'Boleíta',     t: '0414-2656753', w: '584142656753', d: 'Caracas' },
     { n: 'Chaguaramos', t: '0424-1541530', w: '584241541530', d: 'Caracas' },
     { n: 'La Guaira',   t: '0412-8434841', w: '584128434841', d: 'Delivery dentro de La Guaira' }
   ];

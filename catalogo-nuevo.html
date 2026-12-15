@@ -38,5 +38,5 @@ function pintar(D,actual){var hoy=new Date(),vis=[],ag=0;
 var FOT=fetch('https://raw.githubusercontent.com/ortaraniel1-wq/armor-catalogo-datos/main/fotos.json?t='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(function(r){return r.ok?r.json():{}}).catch(function(){return {}}).then(function(F){I.forEach(function(x){var f=F[x.k];if(f){x.i='https://raw.githubusercontent.com/ortaraniel1-wq/armor-catalogo-datos/main/fotos/'+encodeURIComponent(x.k)+'.jpg?v='+f.v;x.o='';}});});
 FOT.then(function(){return fetch(STOCK+'?t='+Date.now(),{cache:'no-store'})}).then(function(r){return r.json()}).then(function(j){pintar(j.p,j.actualizado)}).catch(function(){pintar(null,'')});
 document.getElementById('pp').onclick=function(){window.print()};
-</script><script src="wa-detal.js?v=20261215-2" defer></script>
+</script><script src="wa-detal.js?v=20261215-3" defer></script>
 </body></html>
