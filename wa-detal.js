@@ -1,4 +1,4 @@
-/* Botón flotante de WhatsApp para compras al detalle.
+/* Botón flotante de WhatsApp para compras al detal.
    Al tocarlo muestra las tres sedes y el cliente escoge dónde va a comprar.
    Los enlaces usan api.whatsapp.com (no wa.me) para que el selector de sede
    del catálogo, que intercepta los enlaces wa.me, no los cambie. */
@@ -43,16 +43,16 @@
     var btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'wad-b';
     btn.setAttribute('aria-haspopup', 'dialog'); btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-label', 'WhatsApp para compras al detalle: escoge tu sede');
-    btn.innerHTML = '<span class="wad-i">' + ICO + '</span><span class="wad-l" aria-hidden="true">Compras al detalle<b>Escríbenos por WhatsApp</b></span>';
+    btn.setAttribute('aria-label', 'WhatsApp para compras al detal: escoge tu sede');
+    btn.innerHTML = '<span class="wad-i">' + ICO + '</span><span class="wad-l" aria-hidden="true">Compras al detal<b>Escríbenos por WhatsApp</b></span>';
 
-    var msg = function(s){ return 'Hola, quiero comprar al detalle en la sede ' + s.n + '.'; };
+    var msg = function(s){ return 'Hola, quiero comprar al detal en la sede ' + s.n + '.'; };
     var p = document.createElement('div');
     p.className = 'wad-p'; p.hidden = true;
     p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'wad-t');
     p.innerHTML = '<button type="button" class="wad-x" aria-label="Cerrar">×</button>' +
       '<h3 id="wad-t">¿En qué tienda quieres comprar?</h3>' +
-      '<p>Compras al detalle: escoge tu sede y te atiende su WhatsApp.</p>' +
+      '<p>Compras al detal: escoge tu sede y te atiende su WhatsApp.</p>' +
       SEDES.map(function(s){
         var href = 'https://api.whatsapp.com/send?phone=' + s.w + '&text=' + encodeURIComponent(msg(s));
         return '<a class="wad-o" target="_blank" rel="noopener" href="' + href + '" data-sede="' + s.n + '">' +
