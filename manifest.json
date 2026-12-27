@@ -1,0 +1,18 @@
+{
+  "name": "Pedidos entre sedes · Armor Market",
+  "short_name": "Pedidos AM",
+  "description": "App interna de pedidos entre sedes de Armor Market (Boleíta, Chaguaramos y La Guaira).",
+  "start_url": "./faltantes.html",
+  "display": "standalone",
+  "background_color": "#1b1b1b",
+  "theme_color": "#1b1b1b",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "icon-armor.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
