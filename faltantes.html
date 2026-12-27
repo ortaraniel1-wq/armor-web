@@ -195,9 +195,9 @@
       <div id="gbtn" style="display:flex;justify-content:center"></div>
       <button type="button" class="am" id="gdemo" hidden style="width:100%;padding:11px">🧪 Entrar con Google (simulado)</button>
       <div id="gsedes" class="sedes" hidden></div>
-      <a href="#" id="verPin" style="display:block;margin-top:14px;font-size:12px;color:#666">Entrar con PIN (respaldo)</a>
+      <a href="#" id="verPin" hidden style="display:block;margin-top:14px;font-size:12px;color:#666">Entrar con PIN (desactivado)</a>
     </div>
-    <div id="pinblock">
+    <div id="pinblock" hidden>
     <div style="font-size:13px;color:#666">Elige tu sede y escribe tu PIN</div>
     <div class="sedes" id="lsedes">
       <button type="button" data-s="BOLEITA">Boleíta</button>
@@ -738,7 +738,7 @@ document.querySelectorAll('#lsedes button').forEach(b => {
 
 /* ===== Entrar con Google ===== */
 const GCID = window.GOOGLE_CLIENT_ID || '';
-function mostrarPin(v) { $('#pinblock').hidden = !v; }
+function mostrarPin(v) { $('#pinblock').hidden = DEMO ? !v : true; }   // el PIN solo existe en el modo demo local
 async function entrarGoogle(cred, sede) {
   $('#lerr').textContent = '';
   S = null;
@@ -778,13 +778,14 @@ async function entrarGoogle(cred, sede) {
     google.accounts.id.initialize({ client_id: GCID, callback: r => entrarGoogle(r.credential), auto_select: false });
     google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_black', size: 'large', text: 'signin_with', locale: 'es', width: 280 });
   };
-  s.onerror = () => { $('#lerr').textContent = 'No se pudo cargar el acceso con Google. Usa el PIN de respaldo.'; mostrarPin(true); };
+  s.onerror = () => { $('#lerr').textContent = 'No se pudo cargar el acceso con Google. Revisa tu internet y recarga la página.'; };
   document.head.appendChild(s);
 })();
 
 $('#flogin').onsubmit = async e => {
   e.preventDefault();
   $('#lerr').textContent = '';
+  if (!DEMO) return ($('#lerr').textContent = 'El acceso con PIN está desactivado. Entra con tu cuenta de Google.');
   const pin = $('#pin').value.trim();
   const por = $('#nom').value.trim();
   if (!selSede) return ($('#lerr').textContent = 'Elige tu sede.');
