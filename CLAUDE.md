@@ -48,7 +48,7 @@ Chaguaramos y La Guaira no tienen Python (solo PowerShell). Acceso a servidores 
 ```
 git clone https://github.com/ortaraniel1-wq/armor-catalogo-datos ../armor-catalogo-datos
 PORT=8820 node tools/mock-sedes/server.js
-# http://localhost:8820/faltantes.html?base=./   PINs mock: 110111 / 220222 / 330333 / 990999
+# http://localhost:8820/faltantes.html?base=./   PINs: no se guardan en el repo
 ```
 El mock emula Apps Script (SpreadsheetApp, PropertiesService…) y evalúa el `.gs` real. Probar con Playwright y mirar capturas antes de publicar.
 

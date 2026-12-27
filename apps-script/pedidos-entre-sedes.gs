@@ -29,7 +29,8 @@ const COL_DET = ['numero', 'n', 'origen', 'cod_origen', 'barra', 'descripcion', 
 function configurar() {
   asegurarHojas();
   const p = PropertiesService.getScriptProperties();
-  const def = { PIN_BOLEITA: '110111', PIN_CHAG: '220222', PIN_GUAIRA: '330333', PIN_ADMIN: '990999' };
+  // Los PIN no van en el código: se ponen a mano en Propiedades del script (PIN_BOLEITA, PIN_CHAG, PIN_GUAIRA, PIN_ADMIN).
+  const def = {};
   Object.keys(def).forEach(k => { if (!p.getProperty(k)) p.setProperty(k, def[k]); });
   if (!p.getProperty('TOKEN_PUENTE')) p.setProperty('TOKEN_PUENTE', Utilities.getUuid());
   console.log('Listo. TOKEN_PUENTE = ' + p.getProperty('TOKEN_PUENTE'));
