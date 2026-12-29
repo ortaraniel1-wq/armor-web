@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https://*.googleusercontent.com; connect-src https://accounts.google.com/gsi/ https://script.google.com https://script.googleusercontent.com; frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'">
+<title>Valor del inventario · Armor</title>
+<style>
+:root{--am:#FFE600;--ng:#111;--gr:#f2f1ed;--bd:#ddd;--rj:#d62828;--vd:#1b8a3a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--gr);color:#111}
+header{background:var(--ng);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}
+header b{color:var(--am)}header .who{margin-left:auto;font-size:12px;opacity:.85;text-align:right}
+header a{color:var(--am)}
+main{max-width:900px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.kpis{display:flex;gap:10px;flex-wrap:wrap}.kpis div{flex:1;min-width:150px;background:var(--gr);border-radius:10px;padding:10px}
+.kpis b{display:block;font-size:22px}.mut{color:#666;font-size:12px}
+.up{color:var(--vd)}.down{color:var(--rj)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid #eee;text-align:right}td:first-child,th:first-child{text-align:left}
+button{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:#e5e5e5}
+#gate{position:fixed;inset:0;background:#111;display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+#gate .box{background:#fff;border-radius:14px;padding:22px;max-width:360px;width:100%;text-align:center}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="gate"><div class="box">
+  <div style="font-weight:800;font-size:20px"><span style="color:#c9a000">VALOR</span> DEL INVENTARIO</div>
+  <p class="mut" style="font-size:14px;margin:10px 0 16px">Uso administrativo. Entra con tu cuenta de Google autorizada.</p>
+  <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
+  <p id="gerr" style="color:#d62828;font-size:13px;min-height:18px;margin:12px 0 0"></p>
+</div></div>
+
+<header><b>VALOR</b> DEL INVENTARIO <div class="who" id="who"></div></header>
+<main>
+  <div class="card">
+    <div class="kpis" id="tot"></div>
+    <p class="mut" id="nota">Costo = último costo × existencia. Venta = precio 1 × existencia. Solo existencias positivas; los negativos se muestran aparte.</p>
+    <button onclick="cargar()">↻ Actualizar</button>
+  </div>
+  <div id="sedes"></div>
+</main>
+
+<script>
+// ==================== CONFIGURACION ====================
+const API = 'https://script.google.com/macros/s/AKfycbzA1irFzDnUyfaAx0nMYiX5sj2cFXboSq_o9BH7y_PmScVex7j1yfKdqs7n91-LcBPU/exec';
+const CLIENT_ID = '677103148045-tupsj5ck7547d7v59tkmaaduib2tq7gi.apps.googleusercontent.com';
+// =======================================================
+const NOM = { BOLEITA: 'Boleíta', CHAG: 'Chaguaramos', GUAIRA: 'La Guaira' };
+const KEY = 'valor_sesion';
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const usd = n => '$' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const ses = { get() { try { const s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); return s && s.vence > Date.now() + 60000 ? s : null } catch (e) { return null } },
+              set(s) { sessionStorage.setItem(KEY, JSON.stringify(s)) }, del() { sessionStorage.removeItem(KEY) } };
+
+function api(body) {
+  return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(r => r.json());
+}
+function puerta(msg) { $('gate').classList.remove('hide'); $('gerr').textContent = msg || ''; }
+function entrar(cred) {
+  $('gerr').textContent = 'Verificando…';
+  api({ accion: 'entrar_google', credential: cred }).then(j => {
+    if (!j.ok) return puerta(j.error || 'No autorizado.');
+    ses.set({ token: j.token, correo: j.correo, nombre: j.nombre, vence: j.vence });
+    $('gate').classList.add('hide'); cargar();
+  }).catch(() => puerta('Sin conexión con el servidor.'));
+}
+function salir() {
+  const s = ses.get(); ses.del(); for (const k in PROD) delete PROD[k];
+  const fin = () => location.reload();
+  if (!s) return fin();
+  api({ accion: 'salir', token: s.token }).then(fin, fin);   // borra la sesión también en el servidor
+}
+
+function cargar() {
+  const s = ses.get(); if (!s) return puerta();
+  $('who').innerHTML = esc(s.correo) + '<br><a href="#" onclick="salir();return false">Salir</a>';
+  api({ accion: 'leer', token: s.token }).then(j => {
+    if (!j.ok) { if (j.error === 'SESION') { ses.del(); return puerta('Tu sesión venció. Entra de nuevo.'); } return alert(j.error); }
+    pintar(j.sedes || {});
+  }).catch(() => alert('Sin conexión con el servidor.'));
+}
+
+function cambio(h) {   // diferencia entre la última foto de hoy y la del día anterior
+  if (!h || h.length < 2) return null;
+  const a = h[h.length - 2], b = h[h.length - 1];
+  return { desde: a.dia, costo: b.costo - a.costo, venta: b.venta - a.venta };
+}
+function flecha(n) { return n === 0 ? '' : `<span class="${n < 0 ? 'down' : 'up'}">${n < 0 ? '▼' : '▲'} ${usd(Math.abs(n))}</span>`; }
+
+function pintar(S) {
+  const orden = ['BOLEITA', 'CHAG', 'GUAIRA'].filter(k => S[k] && S[k].lineas && S[k].lineas.length);
+  const T = orden.reduce((t, k) => ({ c: t.c + S[k].costo, v: t.v + S[k].venta }), { c: 0, v: 0 });
+  $('tot').innerHTML = `<div><span class="mut">Total a costo</span><b>${usd(T.c)}</b></div><div><span class="mut">Total a venta</span><b>${usd(T.v)}</b></div>` +
+    orden.map(k => `<div><span class="mut">${NOM[k]} a costo</span><b>${usd(S[k].costo)}</b></div>`).join('');
+  $('sedes').innerHTML = orden.map(k => {
+    const x = S[k], c = cambio(x.historial);
+    const hist = (x.historial || []).slice(-14).reverse().map(d => `<tr><td>${esc(d.dia)}</td><td>${usd(d.costo)}</td><td>${usd(d.venta)}</td></tr>`).join('');
+    const lin = x.lineas.slice().sort((a, b) => b.costo - a.costo).map(l => `<tr><td>${esc(l.linea)}</td><td>${usd(l.costo)}</td><td>${usd(l.venta)}</td><td>${l.productos}</td><td>${l.negativos}</td></tr>`).join('');
+    return `<div class="card"><h2 style="margin:0 0 4px">${NOM[k]}</h2><p class="mut" style="margin:0 0 10px">Actualizado ${esc(x.actualizado)}</p>
+      <div class="kpis"><div><span class="mut">A costo</span><b>${usd(x.costo)}</b>${c ? 'vs ' + esc(c.desde) + ': ' + flecha(c.costo) : ''}</div>
+      <div><span class="mut">A venta</span><b>${usd(x.venta)}</b>${c ? 'vs ' + esc(c.desde) + ': ' + flecha(c.venta) : ''}</div>
+      <div><span class="mut">Productos con existencia</span><b>${x.productos.toLocaleString('es-VE')}</b>${x.negativos} en negativo (${usd(x.neg_costo)} a costo)</div></div>
+      <details style="margin-top:10px"><summary>Por línea</summary><table><tr><th>Línea</th><th>Costo</th><th>Venta</th><th>Prod.</th><th>Neg.</th></tr>${lin}</table></details>
+      <details style="margin-top:6px"><summary>Últimos días</summary><table><tr><th>Día</th><th>Costo</th><th>Venta</th></tr>${hist}</table>
+      <p class="mut">La diferencia entre días incluye ventas, mercancía recibida, traslados y ajustes.</p></details>
+      <details style="margin-top:6px" ontoggle="if(this.open)verProductos('${k}')"><summary>Lista de productos con su último conteo</summary><div id="pl_${k}"><p class="mut">Cargando…</p></div></details></div>`;
+  }).join('') || '<div class="card">Todavía no llegan datos de los servidores.</div>';
+}
+
+// ---------- lista detallada ----------
+const PROD = {};
+function verProductos(sede) {
+  if (PROD[sede]) return pintarProd(sede);
+  const s = ses.get(); if (!s) return puerta();
+  api({ accion: 'productos', sede, token: s.token }).then(j => {
+    if (!j.ok) { if (j.error === 'SESION') { ses.del(); return puerta('Tu sesión venció.'); } $('pl_' + sede).innerHTML = '<p class="mut">' + esc(j.error) + '</p>'; return; }
+    PROD[sede] = { lista: j.productos || [], q: '', nunca: false, neg: false };
+    pintarProd(sede);
+  }).catch(() => { $('pl_' + sede).innerHTML = '<p class="mut">Sin conexión.</p>'; });
+}
+function filtrarProd(sede) {
+  const P = PROD[sede], Q = P.q.trim().toUpperCase().split(/\s+/).filter(Boolean);
+  return P.lista.filter(p => (!P.nunca || !p.ult) && (!P.neg || p.uds < 0) &&
+    Q.every(w => (p.des + ' ' + p.co + ' ' + p.barra).toUpperCase().includes(w)));
+}
+function pintarProd(sede) {
+  const P = PROD[sede], nunca = P.lista.filter(p => !p.ult).length;
+  $('pl_' + sede).innerHTML = `<p class="mut">${P.lista.length.toLocaleString('es-VE')} productos con existencia · ${nunca.toLocaleString('es-VE')} nunca contados en la app</p>
+    <input placeholder="Buscar por nombre, código o barra" value="${esc(P.q)}" style="width:100%;padding:10px;border:1px solid #bbb;border-radius:8px" oninput="PROD['${sede}'].q=this.value;pintarProdLista('${sede}')">
+    <label style="display:inline-flex;gap:6px;margin:8px 12px 8px 0"><input type="checkbox" ${P.nunca ? 'checked' : ''} onchange="PROD['${sede}'].nunca=this.checked;pintarProdLista('${sede}')"> Solo nunca contados</label>
+    <label style="display:inline-flex;gap:6px"><input type="checkbox" ${P.neg ? 'checked' : ''} onchange="PROD['${sede}'].neg=this.checked;pintarProdLista('${sede}')"> Solo negativos</label>
+    <button onclick="exportarProd('${sede}')" style="float:right">⬇ Excel</button>
+    <div id="plt_${sede}"></div>`;
+  pintarProdLista(sede);
+}
+function pintarProdLista(sede) {
+  const L = filtrarProd(sede);
+  const filas = L.slice(0, 300).map(p => {
+    const u = p.ult;
+    const conteo = u ? `${esc(u.fecha)}<br><span class="mut">contó ${u.contado} · sistema ${u.sistema} · ${esc(u.por)}</span>` : '<span class="down">Nunca contado</span>';
+    return `<tr><td>${esc(p.des)}<br><span class="mut">${esc(p.co)} · ${esc(p.lin)}</span></td><td class="${p.uds < 0 ? 'down' : ''}">${p.uds}</td><td>${usd(p.uds * p.costo)}</td><td>${conteo}</td></tr>`;
+  }).join('');
+  $('plt_' + sede).innerHTML = `<table><tr><th>Producto</th><th>Exist.</th><th>A costo</th><th>Último conteo</th></tr>${filas}</table>` +
+    (L.length > 300 ? `<p class="mut">Muestro 300 de ${L.length.toLocaleString('es-VE')}. Busca para afinar o baja el Excel.</p>` : '');
+}
+function exportarProd(sede) {
+  const L = filtrarProd(sede), q = v => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t) && isNaN(Number(t))) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+  const filas = [['codigo', 'barra', 'descripcion', 'linea', 'existencia', 'costo_unitario', 'valor_costo', 'precio1', 'ultimo_conteo', 'contado', 'sistema_ese_dia', 'contador']]
+    .concat(L.map(p => [p.co, p.barra, p.des, p.lin, p.uds, p.costo, Math.round(p.uds * p.costo * 100) / 100, p.precio,
+                        p.ult ? p.ult.fecha : 'NUNCA', p.ult ? p.ult.contado : '', p.ult ? p.ult.sistema : '', p.ult ? p.ult.por : '']));
+  const csv = '\ufeff' + filas.map(f => f.map(q).join(';')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'productos_' + sede + '_' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+}
+
+(function () {
+  const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+  sc.onload = () => { google.accounts.id.initialize({ client_id: CLIENT_ID, callback: r => entrar(r.credential) });
+                      google.accounts.id.renderButton($('gbtn'), { theme: 'filled_black', size: 'large', text: 'signin_with', locale: 'es', width: 280 }); };
+  sc.onerror = () => puerta('No se pudo cargar Google. Revisa el internet.');
+  document.head.appendChild(sc);
+  if (ses.get()) { $('gate').classList.add('hide'); cargar(); }
+})();
+</script>
+</body>
+</html>
