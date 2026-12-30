@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex,nofollow">
+<title>Conteo Armor (PRUEBA)</title>
+<script src="html5-qrcode.min.js"></script>
+<style>
+:root{--am:#FFE600;--ng:#111;--gr:#f2f1ed;--bd:#ddd;--rj:#d62828;--vd:#1b8a3a;--az:#1d4ed8;--tx:#111}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--gr);color:var(--tx)}
+header{background:var(--ng);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header b{color:var(--am);font-size:18px}
+header .inf{font-size:12px;opacity:.85;flex:1;text-align:right;line-height:1.3}
+main{max-width:640px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+label{font-size:13px;font-weight:600;display:block;margin:8px 0 4px}
+input,select{width:100%;padding:12px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:#fff}
+button{border:0;border-radius:10px;padding:12px 14px;font-size:16px;font-weight:700;cursor:pointer}
+.bp{background:var(--am);color:#111}.bn{background:var(--ng);color:#fff}.bg{background:#e5e5e5;color:#111}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;background:#fff;border:1px solid var(--bd);font-size:14px;padding:10px 4px}
+.tabs button.on{background:var(--ng);color:var(--am)}
+#lector{width:100%;border-radius:12px;overflow:hidden;background:#000;margin-bottom:8px}
+.art{border:2px solid var(--ng);border-radius:12px;padding:12px;margin-top:10px;background:#fff}
+.art h3{margin:0 0 4px;font-size:16px}
+.mut{color:#666;font-size:12px}
+.stk{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.stk div{background:var(--gr);border-radius:8px;padding:6px 8px;font-size:13px;text-align:center;min-width:70px}
+.stk div b{display:block;font-size:20px}
+.stk div.sel{background:var(--am)}
+.neg{color:var(--rj)!important}
+.badge{display:inline-block;background:var(--rj);color:#fff;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;margin-right:4px}
+.badge.az{background:var(--az)}.badge.vd{background:var(--vd)}
+.it{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #eee;font-size:14px}
+.it:last-child{border:0}
+.it .q{font-weight:800;white-space:nowrap;text-align:right}
+.msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ng);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;display:none;z-index:20;max-width:90%}
+.big{font-size:28px;font-weight:800;text-align:center}
+.hide{display:none}
+.calc{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.calc button{flex:1;min-width:48px;padding:10px 0;font-size:20px;background:#e5e5e5;color:#111}
+.calc button.cj{flex:2;font-size:14px;background:#dbeafe;color:#1d4ed8}
+.pv{font-size:18px;font-weight:800;margin-top:6px;min-height:22px;color:var(--vd)}
+small.ok{color:var(--vd)}small.no{color:var(--rj)}
+</style>
+</head>
+<body>
+<header><b>CONTEO</b><span style="color:#fff;font-weight:700">ARMOR</span><div class="inf" id="hinf">—</div></header>
+<div id="aviso" style="background:#d62828;color:#fff;text-align:center;font-weight:700;padding:6px;font-size:14px">PRUEBA: estos conteos no van a la hoja real</div>
+<div id="vence" class="hide" style="background:#fff4d6;border-bottom:1px solid #f59e0b;padding:8px;text-align:center;font-size:14px">Tu sesión venció. Puedes seguir contando; se guarda en el teléfono. <button class="bn" style="padding:6px 12px;font-size:14px" onclick="pedirEntrada()">Entrar</button></div>
+<div id="gate" style="position:fixed;inset:0;z-index:99;background:#111;display:flex;align-items:center;justify-content:center;padding:20px"><div style="background:#fff;border-radius:14px;padding:22px;max-width:360px;width:100%;text-align:center"><b style="font-size:20px">CONTEO ARMOR (PRUEBA)</b><p class="mut">Entra con tu cuenta de Google autorizada para contar.</p><div id="gateBtn" style="display:flex;justify-content:center;min-height:44px"></div><p id="gateErr" style="color:#d62828;font-size:14px"></p><a href="#" id="gateX" class="hide" onclick="$('gate').style.display='none';return false">Seguir contando sin entrar</a></div></div>
+<main>
+
+<!-- ============ CONFIGURACION INICIAL ============ -->
+<section id="vSetup" class="card">
+  <h2 style="margin-top:0">Iniciar conteo</h2>
+  <label>Sede</label>
+  <select id="sSede"><option value="BOLEITA">Boleíta</option><option value="CHAG">Chaguaramos</option><option value="GUAIRA">La Guaira</option></select>
+  <label>Tu nombre</label>
+  <input id="sUser" readonly style="background:#eee">
+  <label>Almacén que vas a contar</label>
+  <select id="sAlm"><option>Cargando…</option></select>
+  <div style="margin-top:14px"><button class="bp" style="width:100%" onclick="empezar()">Empezar</button></div>
+  <p class="mut" id="sEstado"></p>
+  <p class="mut" id="quien"></p>
+</section>
+
+<!-- ============ APP ============ -->
+<section id="vApp" class="hide">
+  <div class="tabs">
+    <button id="t1" class="on" onclick="tab(1)">Contar</button>
+    <button id="t2" onclick="tab(2)">Pendientes</button>
+    <button id="t3" onclick="tab(3)">Resumen</button>
+  </div>
+
+  <!-- CONTAR -->
+  <div id="p1">
+    <div class="card">
+      <label style="margin-top:0">📍 ¿Dónde estás contando? (pasillo / estante / anaquel)</label>
+      <div class="row" style="margin-bottom:10px"><input id="ubic" placeholder="Escanea la etiqueta o escribe: PB-G1-A" autocomplete="off" style="text-transform:uppercase;border:2px solid var(--ng)" oninput="guardarUbic()"><button class="bp" id="bUbic" style="flex:0 0 120px;font-size:15px" onclick="camara('ubic')">📍 Escanear ubicación</button></div>
+      <div id="lector" class="hide"></div>
+      <div class="row">
+        <button class="bn" id="bCam" onclick="camara('prod')">📷 Escanear producto</button>
+      </div>
+      <label>O escribe código / barra / descripción</label>
+      <div class="row"><input id="qBus" inputmode="search" placeholder="Barra o código" onkeydown="if(event.key==='Enter')buscar(this.value)"><button class="bg" style="flex:0 0 80px" onclick="buscar(qBus.value)">Buscar</button></div>
+      <div id="res"></div>
+    </div>
+    <div class="card">
+      <b>Mis últimos conteos</b> <span class="mut" id="sync"></span>
+      <div id="ult"></div>
+    </div>
+  </div>
+
+  <!-- PENDIENTES -->
+  <div id="p2" class="hide">
+    <div class="card">
+      <div class="big" id="pTot">0</div>
+      <p class="mut" style="text-align:center;margin:0 0 8px">con stock en el sistema y sin contar en este almacén</p>
+      <div class="row">
+        <select id="pLin" onchange="llenarSubs();pintarPend()"><option value="">Todas las líneas</option></select>
+        <select id="pSub" onchange="pintarPend()"><option value="">Todas las sublíneas</option></select>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:15px"><input type="checkbox" id="pNeg" style="width:22px;height:22px" onchange="pintarPend()"> Ver solo los que están en <b class="neg">NEGATIVO</b> <span class="mut" id="pNegN"></span></label>
+      <div class="row" style="margin-top:8px"><input id="pBus" placeholder="Filtrar…" oninput="pintarPend()"><button class="bg" style="flex:0 0 110px" onclick="refrescarTodo()">↻ Actualizar</button></div>
+      <div id="pLis"></div>
+    </div>
+  </div>
+
+  <!-- RESUMEN -->
+  <div id="p3" class="hide">
+    <div class="card">
+      <div class="stk" id="rKpi"></div>
+      <div class="row">
+        <button class="bp" onclick="exportar('dif')">⬇ Diferencias</button>
+        <button class="bg" onclick="exportar('pend')">⬇ Pendientes</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="bg" onclick="exportar('todo')">⬇ Todo el conteo</button>
+        <button class="bg" onclick="salir()">Cambiar usuario</button>
+      </div>
+      <button class="bg" style="width:100%;margin-top:8px;font-size:13px" onclick="limpiarLocal()">🧹 Borrar datos de prueba de este teléfono</button>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="rAj" style="width:22px;height:22px" onchange="pintarRes()"> Mostrar también los ya ajustados</label>
+      <label>Diferencias por ajustar (contado − sistema)</label>
+      <div id="rLis"></div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="msg" id="msg"></div>
+
+<script>
+// ==================== CONFIGURACION ====================
+const API_URL  = 'https://script.google.com/macros/s/AKfycbw9kgttJvmhPIZWq8fhe0J-GXLT4tfqQIIU4KMvpact85rRWC0AZQ6iB4zuygDmEUbFtg/exec';
+const CLIENT_ID = '677103148045-tupsj5ck7547d7v59tkmaaduib2tq7gi.apps.googleusercontent.com';
+const PRE = 'conteoprueba_';   // separa lo guardado en el teléfono de la app definitiva
+const NOMSEDE = {BOLEITA:'Boleíta',CHAG:'Chaguaramos',GUAIRA:'La Guaira'};
+// =======================================================
+
+let D=null, IDX=new Map(), CFG={}, LOC=[], REM=[], lector=null, actual=null;
+const $=id=>document.getElementById(id);
+const nz=s=>String(s||'').trim().replace(/^0+/,'');
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('es-VE');
+function toast(t,ms=1800){const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(m._t);m._t=setTimeout(()=>m.style.display='none',ms)}
+let AC=null;
+function audioOn(){ try{ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume() }catch(e){} }
+function beep(ok=true){
+  try{ audioOn(); const t=AC.currentTime, o=AC.createOscillator(), g=AC.createGain();
+    o.type='square'; o.frequency.value=ok?1900:320; g.gain.setValueAtTime(0.25,t); g.gain.exponentialRampToValueAtTime(0.001,t+(ok?0.15:0.4));
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+(ok?0.16:0.42)) }catch(e){}
+  if(navigator.vibrate) navigator.vibrate(ok?80:[120,60,120]);
+}
+function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(PRE+k)||'null');localStorage.setItem(PRE+k,JSON.stringify(v))}catch(e){if(v!==undefined)alert('ATENCIÓN: el teléfono no pudo guardar. Libera espacio antes de seguir contando.');return null}}
+const KEY=()=>'reg|'+CFG.correo+'|'+CFG.sede+'|'+CFG.alm;
+const lim=s=>String(s??'').replace(/[<>"'`&\\]/g,' ');   // nada de lo que se muestra puede traer código
+
+// ---------- entrada con Google ----------
+let SES=null, gis=false;
+function sesOk(){ return SES && SES.vence>Date.now()+60000 }
+async function api(accion,d){
+  if(!sesOk()){ venció(); throw new Error('Tu sesión venció') }
+  const tk=SES.token, r=await fetch(API_URL,{method:'POST',body:JSON.stringify(Object.assign({},d,{accion,token:tk}))});
+  const j=await r.json();
+  if(j.error==='SESION'){ if(SES&&SES.token===tk){ SES=null; ls('ses',null); venció() } throw new Error('Tu sesión venció') }
+  if(!j.ok) throw new Error(j.error||'Error del servidor');
+  return j;
+}
+function contando(){ return !$('vApp').classList.contains('hide') }
+function venció(){ if(contando()) $('vence').classList.remove('hide'); else pedirEntrada('Tu sesión venció. Entra de nuevo.') }
+function pedirEntrada(m){
+  $('gate').style.display='flex'; $('gateErr').textContent=m||''; $('gateX').classList.toggle('hide',!contando());
+  if(gis) return boton();
+  const sc=document.createElement('script'); sc.src='https://accounts.google.com/gsi/client';
+  sc.onload=()=>{ gis=true; google.accounts.id.initialize({client_id:CLIENT_ID,callback:r=>entrar(r.credential)}); boton() };
+  sc.onerror=()=>{ sc.remove(); $('gateErr').textContent='No se pudo cargar Google. Revisa el internet y recarga la página.' };
+  document.head.appendChild(sc);
+}
+function boton(){ $('gateBtn').innerHTML=''; google.accounts.id.renderButton($('gateBtn'),{theme:'filled_black',size:'large',text:'signin_with',locale:'es',width:280}) }
+async function entrar(credential){
+  $('gateErr').textContent='Verificando…';
+  try{
+    const j=await (await fetch(API_URL,{method:'POST',body:JSON.stringify({accion:'entrar_google',credential})})).json();
+    if(!j.ok){ $('gateErr').textContent=j.error||'No autorizado.'; return }
+    SES={token:j.token,nombre:j.nombre,correo:j.correo,sedes:j.sedes,vence:j.vence}; ls('ses',SES);
+    $('gate').style.display='none'; $('vence').classList.add('hide');
+    if(contando() && CFG.correo===SES.correo && SES.sedes.includes(CFG.sede)) return sincronizar();
+    if(contando()) salir();
+    await abrir();
+  }catch(e){ $('gateErr').textContent='Sin conexión con el servidor. Intenta de nuevo.' }
+}
+async function cerrarSesion(){
+  const n=porEnviar(); if(n&&!confirm('Tienes '+n+' conteos sin enviar. Se quedan en este teléfono hasta que vuelvas a entrar con '+SES.correo+'. ¿Salir?')) return;
+  try{ await api('salir',{}) }catch(e){} SES=null; ls('ses',null); location.reload();
+}
+// Conteos de esta cuenta sin enviar, de cualquier sede o almacén
+function misClaves(){ const p=PRE+'reg|'+SES.correo+'|'; return Object.keys(localStorage).filter(k=>k.startsWith(p)).map(k=>k.slice(PRE.length)) }
+function porEnviar(){ return SES?misClaves().reduce((n,k)=>n+(ls(k)||[]).filter(r=>!r.env).length,0):0 }
+
+// ---------- carga del stock ----------
+async function cargarStock(sede){
+  $('sEstado').textContent='Cargando stock de '+sede+'…';
+  D=null; const N=(await api('stock',{sede})).stock; if($('sSede').value!==sede) return;
+  N.items.forEach(a=>a.forEach((v,i)=>{ if(typeof v==='string') a[i]=i===0?v:lim(v) }));
+  N.items=N.items.filter(a=>!/[<>"'`&\\]/.test(a[0]));
+  D=N; IDX=new Map(); D._carga=Date.now();
+  const c=D.cols, ix=n=>c.indexOf(n);
+  D.i={co:ix('codigo'),barra:ix('barra'),ref:ix('ref'),des:ix('descripcion'),lin:ix('linea'),sub:ix('sublinea'),uni:ix('unidad'),rel:ix('relac_aut'),eq:ix('equi_uni1'),tot:ix('stock_total')};
+  D.items.forEach((a,k)=>{[a[D.i.co],a[D.i.barra],a[D.i.ref]].forEach(v=>{const n=nz(v);if(!n)return;if(!IDX.has(n))IDX.set(n,new Set());IDX.get(n).add(k)})});
+  $('sAlm').innerHTML=D.almacenes.map(a=>`<option>${a}</option>`).join('')+'<option value="*">Todos (total)</option>';
+  const lins=D.i.lin<0?[]:[...new Set(D.items.map(a=>a[D.i.lin]))].sort();
+  $('pLin').innerHTML='<option value="">Todas las líneas</option>'+lins.map(s=>`<option>${s}</option>`).join('');
+  $('pLin').style.display=lins.length?'':'none';
+  llenarSubs();
+  $('sEstado').innerHTML=`<small class="ok">✔ ${D.items.length.toLocaleString('es-VE')} artículos · stock del ${D.actualizado}</small>`;
+}
+function llenarSubs(){
+  const l=$('pLin').value;
+  const subs=[...new Set(D.items.filter(a=>!l||a[D.i.lin]===l).map(a=>a[D.i.sub]))].sort();
+  $('pSub').innerHTML='<option value="">Todas las sublíneas</option>'+subs.map(s=>`<option>${s}</option>`).join('');
+}
+function stockAlm(a){ if(CFG.alm==='*') return a[D.i.tot]; return a[D.cols.indexOf('stock_'+CFG.alm)]||0 }
+
+// ---------- inicio ----------
+async function empezar(){
+  if(!sesOk()) return pedirEntrada();
+  if(!D||D.sede!==$('sSede').value) return toast('Espera a que cargue el stock');
+  REM=[]; CFG={sede:$('sSede').value,user:SES.nombre,correo:SES.correo,alm:$('sAlm').value}; ls('conteo_cfg',CFG);
+  LOC=ls(KEY())||[]; $('ubic').value=ls('conteo_ubic')||'';
+  $('vSetup').classList.add('hide'); $('vApp').classList.remove('hide');
+  pintarHeader(); pintarUlt(); sincronizar();
+}
+function salir(){ cerrarCam(); $('vApp').classList.add('hide'); $('vSetup').classList.remove('hide') }
+function pintarHeader(){ $('hinf').innerHTML=`${CFG.sede} · ${CFG.alm==='*'?'TODOS':CFG.alm}<br>${CFG.user} · stock ${D.actualizado}` }
+function tab(n){[1,2,3].forEach(i=>{$('p'+i).classList.toggle('hide',i!==n);$('t'+i).classList.toggle('on',i===n)}); if(n!==1)cerrarCam(); if(n===2)pintarPend(); if(n===3)pintarRes()}
+
+// ---------- camara ----------
+let modoCam='prod';
+function ponerUbic(txt){
+  const u=lim(txt).trim().toUpperCase().replace(/^UB-/,'');
+  if(!u) return; $('ubic').value=u; guardarUbic(); $('res').innerHTML='';
+  beep(true); if(navigator.vibrate)navigator.vibrate([40,40,40]); toast('📍 Ubicación: '+u,2200);
+}
+async function camara(modo){
+  modo=modo||'prod'; audioOn();
+  if(lector){ const era=modoCam; await cerrarCamAsync(); if(era===modo) return }
+  modoCam=modo;
+  $('lector').classList.remove('hide');
+  if(modo==='ubic') $('bUbic').textContent='✖ Cerrar'; else $('bCam').textContent='✖ Cerrar cámara';
+  lector=new Html5Qrcode('lector',{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF],experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+  let ultimo='',t0=0;
+  try{
+    await lector.start({facingMode:'environment'},{fps:12,qrbox:{width:260,height:120}},txt=>{
+      const ahora=Date.now(); if(txt===ultimo&&ahora-t0<2500)return; ultimo=txt;t0=ahora;
+      if(modoCam==='ubic' || /^UB-/i.test(txt)){ ponerUbic(txt); modoCam='prod'; $('bUbic').textContent='📍 Escanear ubicación'; $('bCam').textContent='✖ Cerrar cámara'; return }
+      cerrarCam(); $('qBus').value=txt;
+      buscar(txt).then(()=>{ try{ $('res').scrollIntoView({behavior:'smooth',block:'start'}) }catch(e){} });
+    });
+  }catch(e){ toast('No se pudo abrir la cámara: '+e,3500); cerrarCam() }
+}
+function cerrarCam(){ cerrarCamAsync() }
+async function cerrarCamAsync(){
+  const l=lector; lector=null;
+  if(l){ try{ await l.stop() }catch(e){} try{ l.clear() }catch(e){} }
+  $('lector').classList.add('hide'); $('bCam').textContent='📷 Escanear producto'; $('bUbic').textContent='📍 Escanear ubicación';
+}
+
+// ---------- buscar ----------
+async function buscar(q,reintento){
+  q=lim(q).trim(); if(!q)return;
+  if(/^UB-/i.test(q)){ $('qBus').value=''; ponerUbic(q); return }
+  let hits=[...(IDX.get(nz(q))||[])];
+  // Si no aparece y la lista tiene mas de 3 min, recarga el stock por si es un codigo nuevo y vuelve a buscar
+  if(!hits.length && !reintento && Date.now()-(D._carga||0)>180000){
+    $('res').innerHTML='<p class="mut">No lo encontré, buscando códigos nuevos…</p>';
+    try{ await cargarStock(CFG.sede); pintarHeader() }catch(e){}
+    return buscar(q,true);
+  }
+  if(!hits.length && q.length>=3 && isNaN(q)){
+    const P=q.toUpperCase().split(/\s+/).filter(Boolean);
+    D.items.forEach((a,k)=>{const d=a[D.i.des].toUpperCase(); if(P.every(p=>d.includes(p)))hits.push(k)});
+    hits.sort((x,y)=>{const sx=stockAlm(D.items[x]),sy=stockAlm(D.items[y]);return ((sy!==0)-(sx!==0))||Math.abs(sy)-Math.abs(sx)});
+    if(hits.length>30){ toast(hits.length+' resultados, muestro 30. Escribe más palabras para afinar.',2500); hits=hits.slice(0,30) }
+  }
+  if(!hits.length){ beep(false); actual=null;
+    $('res').innerHTML=`<div class="art"><span class="badge">NO EXISTE</span><b>${q}</b><p class="mut">No está en Profit. Anótalo con su cantidad:</p>
+    <input id="nDes" placeholder="Descripción del producto"><div class="row" style="margin-top:8px"><input id="nQty" type="text" inputmode="decimal" autocomplete="off" placeholder="Cantidad" oninput="calcPrev('nQty')"><button class="bp" onclick="guardarNuevo('${q.replace(/'/g,'')}')">Guardar</button></div>${teclado('nQty',0)}</div>`;
+    return }
+  beep(true);
+  if(hits.some(k=>contadoDe(D.items[k][D.i.co])!==0)) setTimeout(()=>{ if(navigator.vibrate)navigator.vibrate([60,60,60]) },150);
+  $('res').innerHTML=(hits.length>1?`<p class="mut"><span class="badge az">${hits.length} CÓDIGOS</span>misma barra o búsqueda — primero los que tienen stock</p>`:'')+hits.map(k=>tarjeta(k)).join('');
+  if(hits.length===1){ const i=$('q_'+hits[0]); if(i&&!lector)setTimeout(()=>i.focus(),50) }
+}
+const U=s=>String(s||'').trim().toUpperCase();
+function contadoEn(co,ub){ return todos().filter(r=>r.co===co&&U(r.ubic)===U(ub)).reduce((s,r)=>s+Number(r.qty),0) }
+function contadoDe(co){ return todos().filter(r=>r.co===co).reduce((s,r)=>s+Number(r.qty),0) }
+function estadoDe(co){
+  const an=anulados(), L=todos().filter(r=>r.co===co&&!r.anula&&!an.has(r.id)).map(r=>r.estado||'');
+  if(L.includes('AJUSTADO')) return 'AJUSTADO';
+  if(L.includes('RECHEQUEAR')) return 'RECHEQUEAR';
+  return '';
+}
+function badgeEstado(e){
+  if(e==='AJUSTADO') return '<span class="badge vd">✅ AJUSTADO</span>';
+  if(e==='RECHEQUEAR') return '<span class="badge" style="background:#7c3aed">🔁 RECHEQUEAR</span>';
+  return '';
+}
+function quienes(co){
+  const an=anulados();
+  const L=todos().filter(r=>r.co===co&&!r.anula&&!an.has(r.id));
+  if(!L.length) return '';
+  const hora=t=>new Date(t).toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'});
+  const ubs=[...new Set(L.map(r=>U(r.ubic)))];
+  const aqui=U(ubicActual()), mismo=aqui && ubs.includes(aqui);
+  const filas=ubs.map(u=>{ const R=L.filter(r=>U(r.ubic)===u); const ult=R[R.length-1];
+    return `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;${u===aqui?'font-weight:800':''}"><span>📍 ${u||'¿?'} <span class="mut">(${[...new Set(R.map(r=>r.user))].join(', ')} · ${hora(ult.ts)})</span></span><b>${fmt(contadoEn(co,u))}</b></div>` }).join('');
+  return `<div style="background:${mismo?'#fde2e2':'#fff4d6'};border:1px solid ${mismo?'#d62828':'#f59e0b'};border-radius:10px;padding:8px 10px;margin-top:8px;font-size:13px">
+    <b>⚠️ YA CONTADO</b>${filas}
+    <div style="display:flex;justify-content:space-between;border-top:1px solid #0002;margin-top:4px;padding-top:4px"><b>TOTAL</b><b>${fmt(contadoDe(co))}</b></div>
+    ${mismo?'<b style="color:var(--rj)">Ya se contó AQUÍ ('+aqui+'). Si encontraste más o estaba mal, pon el TOTAL de este estante y dale Guardar.</b>':'<span class="mut">En esta ubicación aún no se ha contado: dale Guardar y se suma al total.</span>'}</div>`;
+}
+function tarjeta(k){
+  const a=D.items[k], co=a[D.i.co], s=stockAlm(a), cnt=contadoDe(co);
+  const anx=anulados(), ya=!!ubicActual() && todos().some(r=>r.co===co&&!r.anula&&!anx.has(r.id)&&U(r.ubic)===U(ubicActual()));
+  const alms=D.almacenes.map(al=>{const v=a[D.cols.indexOf('stock_'+al)];return `<div class="${al===CFG.alm?'sel':''}"><b class="${v<0?'neg':''}">${fmt(v)}</b>${al}</div>`}).join('');
+  const multi=a[D.i.rel]==4?`<span class="badge az">UNID. MÚLTIPLES ×${fmt(a[D.i.eq])}</span>`:'';
+  const neg=s<0?'<span class="badge">NEGATIVO</span>':(s===0?'<span class="badge" style="background:#f59e0b">SIN STOCK EN SISTEMA</span>':'');
+  const est=badgeEstado(estadoDe(co));
+  return `<div class="art"><div>${est}${neg}${multi}<span class="mut">${co} · ${a[D.i.barra]||'sin barra'} · ${D.i.lin>=0?a[D.i.lin]+'/':''}${a[D.i.sub]} · ${a[D.i.uni]}</span></div>
+  <h3>${a[D.i.des]}</h3><div class="stk">${alms}<div><b>${fmt(cnt)}</b>contado</div></div>
+  <div class="row"><input id="q_${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="${ya?'Total en este estante':'Cantidad (ej: 12×6+4)'}" oninput="calcPrev('q_${k}')" onkeydown="if(event.key==='Enter')fijar(${k})"><button class="bp" style="flex:0 0 110px" onclick="fijar(${k})">Guardar</button></div>
+  ${ya?`<p style="margin:6px 0 0;font-size:13px;color:#1d4ed8"><b>Aquí (${U(ubicActual())}) ya hay ${fmt(contadoEn(co,ubicActual()))}.</b> Pon lo que hay EN TOTAL en este estante (ej: ${fmt(contadoEn(co,ubicActual()))}+6).</p>`:''}
+  ${teclado('q_'+k, Number(a[D.i.eq])||0)}
+  ${quienes(co)}</div>`;
+}
+
+// ---------- guardar ----------
+function ubicActual(){ return lim($('ubic').value).trim().toUpperCase() }
+function guardarUbic(){ ls('conteo_ubic',ubicActual()) }
+function evalCant(s){
+  s=String(s||'').trim().replace(/,/g,'.').replace(/[x×X]/g,'*').replace(/÷/g,'/').replace(/−/g,'-');
+  if(!s) return NaN;
+  if(!/^[0-9+\-*/.() ]+$/.test(s)) return NaN;
+  try{ const v=Function('"use strict";return ('+s+')')(); return (typeof v==='number'&&isFinite(v)&&Math.abs(v)<=100000)?Math.round(v*1000)/1000:NaN }catch(e){ return NaN }
+}
+function calcPrev(id){
+  const i=$(id), pv=$('pv_'+id); if(!i||!pv) return;
+  const t=i.value.trim(), v=evalCant(t);
+  pv.textContent = !t ? '' : (isNaN(v) ? '…' : (/[+\-*/x×]/i.test(t.replace(/^-/,'')) ? '= '+fmt(v) : ''));
+}
+function tecla(id,c){
+  const i=$(id); if(!i) return;
+  if(c==='⌫') i.value=i.value.slice(0,-1); else if(c==='C') i.value=''; else i.value+=c;
+  calcPrev(id); i.focus();
+}
+function teclado(id,equi){
+  const b=(c,l)=>`<button type="button" onmousedown="event.preventDefault()" onclick="tecla('${id}','${c}')">${l||c}</button>`;
+  return `<div class="calc">${b('+')}${b('-','−')}${b('×')}${b('⌫')}${b('C')}
+    ${equi>1?`<button type="button" class="cj" onmousedown="event.preventDefault()" onclick="tecla('${id}','×${equi}')">📦 cajas ×${fmt(equi)}</button>`:''}</div>
+    <div class="pv" id="pv_${id}"></div>`;
+}
+function nuevoReg(o){ return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:new Date().toISOString(),sede:CFG.sede,alm:CFG.alm,user:CFG.user,ubic:ubicActual(),env:false},o) }
+function fijar(k){
+  const ub=ubicActual();
+  if(!ub){ toast('Primero pon dónde estás contando (pasillo/estante)',2500); $('ubic').focus(); return }
+  const txt=$('q_'+k).value, v=evalCant(txt); if(isNaN(v))return toast('Escribe la cantidad correcta');
+  const a=D.items[k], co=a[D.i.co], antes=contadoEn(co,ub), d=Math.round((v-antes)*1000)/1000, tot=contadoDe(co);
+  if(d===0) return toast('En '+ub+' ya hay '+fmt(v));
+  const habia=todos().some(r=>r.co===co&&!r.anula&&!anulados().has(r.id)&&U(r.ubic)===U(ub));
+  if(habia && !confirm('GUARDAR en '+ub+':\n'+a[D.i.des]+'\n\nAquí había: '+fmt(antes)+'  →  quedará: '+fmt(v)+'\nTotal del producto: '+fmt(tot)+'  →  '+fmt(tot+d)+'\n\n(Reemplaza lo de este estante. Los demás estantes no cambian)\n¿Seguro?')) return;
+  LOC.push(nuevoReg({co,barra:a[D.i.barra],des:a[D.i.des],qty:d,sis:stockAlm(a),fija:v}));
+  ls(KEY(),LOC); toast('✔ '+ub+': '+fmt(v)+' · total '+fmt(tot+d),2400); beep(true);
+  $('res').innerHTML=''; $('qBus').value=''; pintarUlt(); sincronizar();
+}
+function guardar(k){
+  if(!ubicActual()){ toast('Primero pon dónde estás contando (pasillo/estante)',2500); $('ubic').focus(); return }
+  const txt=$('q_'+k).value, v=evalCant(txt); if(isNaN(v))return toast('Revisa la cantidad');
+  const a=D.items[k];
+  LOC.push(nuevoReg({co:a[D.i.co],barra:a[D.i.barra],des:a[D.i.des],qty:v,sis:stockAlm(a)}));
+  ls(KEY(),LOC); toast('✔ '+(/[+\-*/x×]/i.test(txt.replace(/^-/,''))?txt+' = ':'')+fmt(v)+' · '+a[D.i.des].slice(0,26),2200); beep(true);
+  $('res').innerHTML=''; $('qBus').value=''; pintarUlt(); sincronizar();
+}
+function guardarNuevo(barra){
+  if(!ubicActual()){ toast('Primero pon dónde estás contando (pasillo/estante)',2500); $('ubic').focus(); return }
+  const v=evalCant($('nQty').value); if(isNaN(v))return toast('Revisa la cantidad');
+  LOC.push(nuevoReg({co:'NUEVO',barra,des:lim($('nDes').value||'SIN DESCRIPCION').toUpperCase(),qty:v,sis:0}));
+  ls(KEY(),LOC); toast('✔ Guardado como NO EXISTE'); $('res').innerHTML=''; $('qBus').value=''; pintarUlt(); sincronizar();
+}
+function anulados(){ return new Set(todos().filter(x=>x.anula).map(x=>String(x.anula))) }
+function borrar(id){
+  if(anulados().has(id)) return toast('Ese conteo ya fue borrado');
+  if(!confirm('¿Borrar este conteo?'))return;
+  const r=LOC.find(x=>x.id===id); if(r&&(r.env||r.int)){ LOC.push(nuevoReg({co:r.co,barra:r.barra,des:r.des,qty:-r.qty,sis:r.sis,anula:id,ubic:r.ubic})) } else LOC=LOC.filter(x=>x.id!==id);
+  ls(KEY(),LOC); pintarUlt(); sincronizar() }
+function editar(id){
+  const r=LOC.find(x=>x.id===id); if(!r) return;
+  if(anulados().has(id)) return toast('Ese conteo ya fue borrado o corregido');
+  const v=prompt('Cantidad CORRECTA para:\n'+r.des+'\n(antes: '+fmt(r.qty)+' en '+(r.ubic||'-')+')\nPuedes poner sumas: 12x6+4', r.qty);
+  if(v===null) return;
+  const n=evalCant(v);
+  if(isNaN(n)) return toast('Cantidad inválida');
+  if(n===Number(r.qty)) return;
+  if(!r.env&&!r.int){ r.qty=n; r.ts=new Date().toISOString(); r.corrige=r.corrige||'local' }
+  else {
+    LOC.push(nuevoReg({co:r.co,barra:r.barra,des:r.des,qty:-r.qty,sis:r.sis,anula:id,ubic:r.ubic,corregido:true}));
+    LOC.push(nuevoReg({co:r.co,barra:r.barra,des:r.des,qty:n,sis:r.sis,ubic:r.ubic,corrige:id}));
+  }
+  ls(KEY(),LOC); toast('✔ Corregido a '+fmt(n)); pintarUlt(); sincronizar();
+}
+function limpiarLocal(){
+  const n=LOC.filter(r=>!r.env).length;
+  if(n) return toast('No se puede: hay '+n+' conteos sin enviar',3000);
+  if(!confirm('Quita de este teléfono la copia de '+CFG.sede+' '+CFG.alm+'. Lo que ya está en la hoja no se borra. ¿Seguir?'))return;
+  LOC=[]; ls(KEY(),LOC); pintarUlt(); pintarRes(); toast('Copia local borrada'); sincronizar() }
+function pintarUlt(){
+  const an=anulados();
+  const mios=LOC.filter(r=>!r.anula).slice(-15).reverse();
+  const corr=new Set(LOC.filter(x=>x.anula&&x.corregido).map(x=>String(x.anula)));
+  $('ult').innerHTML=mios.length?mios.map(r=>{const x=an.has(r.id);return `<div class="it" style="${x?'opacity:.45':''}"><div style="${x?'text-decoration:line-through':''}">${r.corrige?'<span class="badge vd">CORREGIDO</span>':''}${r.fija!==undefined?'<span class="badge az">AQUÍ = '+fmt(r.fija)+'</span>':''}${r.des}<br><span class="mut">${r.co} · 📍${r.ubic||'-'} · ${new Date(r.ts).toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'})} ${r.env?'☁':'⏳'}</span></div><div class="q">${r.fija!==undefined?(r.qty>0?'+':'')+fmt(r.qty):fmt(r.qty)}<br>${x?`<span class="mut">${corr.has(r.id)?'corregido':'borrado'}</span>`:`${r.fija!==undefined?'':`<a href="#" onclick="editar('${r.id}');return false" style="color:var(--az);font-weight:700">editar</a> · `}<a href="#" onclick="borrar('${r.id}');return false" class="mut">borrar</a>`}</div></div>`}).join(''):'<p class="mut">Todavía no has contado nada.</p>';
+}
+
+// ---------- sincronizar con Google Sheets ----------
+function todos(){ const ids=new Set(LOC.map(r=>r.id)); return LOC.concat(REM.filter(r=>!ids.has(r.id))) }
+let ocupado=null, otraVez=false;
+function sincronizar(){ if(ocupado){ otraVez=true; return ocupado } ocupado=sincro().finally(()=>{ ocupado=null; if(otraVez){ otraVez=false; sincronizar() } }); return ocupado }
+async function enviar(clave){
+  const L=()=>clave===KEY()?LOC:(ls(clave)||[]);
+  for(;;){
+    const lista=L(), lote=lista.filter(r=>!r.env).slice(0,200); if(!lote.length) return;
+    lote.forEach(r=>r.int=true); ls(clave,lista);
+    const ids=new Set(lote.map(r=>r.id));
+    await api('guardar',{filas:lote});
+    const ahora=L(); ahora.forEach(r=>{ if(ids.has(r.id)) r.env=true }); ls(clave,ahora);
+  }
+}
+async function sincro(){
+  const sede=CFG.sede, alm=CFG.alm, k0=KEY();
+  try{
+    if(!SES||SES.correo!==CFG.correo){ venció(); throw new Error('Tu sesión venció') }
+    let fallo=null;
+    for(const k of [k0].concat(misClaves().filter(k=>k!==k0))){ try{ await enviar(k) }catch(e){ if(k===k0) throw e; fallo=e } }
+    const j=await api('leer',{sede,alm});
+    if(CFG.sede!==sede||CFG.alm!==alm) return;
+    REM=j.filas.map(r=>{ ['user','co','barra','des','ubic','estado','id'].forEach(c=>r[c]=lim(r[c]).trim()); return r });
+    const est=new Map(REM.map(r=>[r.id,r.estado])); LOC.forEach(r=>{ if(est.has(r.id)) r.estado=est.get(r.id) });
+    if(fallo) throw fallo;
+    $('sync').innerHTML='<small class="ok">· sincronizado '+new Date().toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'})+'</small>';
+  }catch(e){ const m=e instanceof TypeError||e instanceof SyntaxError?'sin conexión':lim(e.message); $('sync').innerHTML='<small class="no">· '+m+' · '+porEnviarCfg()+' por enviar</small>' }
+  pintarUlt();
+}
+function porEnviarCfg(){ return SES?porEnviar():LOC.filter(r=>!r.env).length }
+addEventListener('online',()=>{ if(contando()) sincronizar() });
+setInterval(()=>{ if(CFG.sede&&!$('vApp').classList.contains('hide')) sincronizar() },60000);
+
+async function refrescarTodo(){ try{ await cargarStock(CFG.sede); pintarHeader(); await sincronizar(); pintarPend(); toast('Actualizado') }catch(e){ toast(e.message) } }
+
+// ---------- pendientes ----------
+function contadosSet(){ const m=new Map(); todos().forEach(r=>m.set(r.co,(m.get(r.co)||0)+Number(r.qty))); return m }
+function listaPend(){ const c=contadosSet(); return D.items.filter(a=>stockAlm(a)!==0 && !c.has(a[D.i.co])) }
+function pintarPend(){
+  const lin=$('pLin').value, sub=$('pSub').value, Q=$('pBus').value.trim().toUpperCase();
+  let L=listaPend(); $('pTot').textContent=L.length.toLocaleString('es-VE');
+  $('pNegN').textContent='('+L.filter(a=>stockAlm(a)<0).length.toLocaleString('es-VE')+')';
+  if($('pNeg').checked) L=L.filter(a=>stockAlm(a)<0).sort((a,b)=>stockAlm(a)-stockAlm(b));
+  if(lin)L=L.filter(a=>a[D.i.lin]===lin);
+  if(sub)L=L.filter(a=>a[D.i.sub]===sub);
+  if(Q)L=L.filter(a=>a[D.i.des].toUpperCase().includes(Q)||a[D.i.barra].includes(Q)||a[D.i.co].includes(Q));
+  $('pLis').innerHTML=L.slice(0,300).map(a=>`<div class="it" onclick="tab(1);qBus.value='${a[D.i.co]}';buscar('${a[D.i.co]}')"><div>${a[D.i.des]}<br><span class="mut">${a[D.i.co]} · ${a[D.i.barra]}</span></div><div class="q ${stockAlm(a)<0?'neg':''}">${fmt(stockAlm(a))}</div></div>`).join('')+(L.length>300?`<p class="mut">… y ${L.length-300} más (usa el filtro)</p>`:'');
+}
+
+// ---------- resumen ----------
+function difs(){
+  const c=contadosSet(), out=[];
+  c.forEach((q,co)=>{ const a=D.items.find(x=>x[D.i.co]===co); const s=a?stockAlm(a):0;
+    const r=todos().find(x=>x.co===co); out.push({co,barra:a?a[D.i.barra]:r.barra,des:a?a[D.i.des]:r.des,sis:s,cnt:q,dif:q-s,est:estadoDe(co)}) });
+  return out;
+}
+function pintarRes(){
+  const d=difs(), aj=d.filter(x=>x.est==='AJUSTADO'), pend=listaPend().length;
+  const verAj=$('rAj')&&$('rAj').checked;
+  const malas=d.filter(x=>x.dif!==0&&(verAj||x.est!=='AJUSTADO'));
+  $('rKpi').innerHTML=`<div><b>${d.length}</b>contados</div><div><b class="${malas.length?'neg':''}">${d.filter(x=>x.dif!==0&&x.est!=='AJUSTADO').length}</b>por ajustar</div><div><b style="color:var(--vd)">${aj.length}</b>ajustados</div><div><b>${d.filter(x=>x.sis===0&&x.cnt>0).length}</b>sin stock y aparecieron</div><div><b>${pend}</b>pendientes</div>`;
+  $('rLis').innerHTML=malas.sort((a,b)=>Math.abs(b.dif)-Math.abs(a.dif)).slice(0,200).map(x=>`<div class="it" style="${x.est==='AJUSTADO'?'opacity:.5':''}"><div>${badgeEstado(x.est)}${x.des}<br><span class="mut">${x.co} · sist ${fmt(x.sis)} · cont ${fmt(x.cnt)}</span></div><div class="q ${x.dif<0?'neg':''}">${x.dif>0?'+':''}${fmt(x.dif)}</div></div>`).join('')||'<p class="mut">Sin diferencias por ahora.</p>';
+}
+function exportar(tipo){
+  let filas;
+  if(tipo==='dif') filas=[['codigo','barra','descripcion','sistema','contado','diferencia','estado']].concat(difs().map(x=>[x.co,x.barra,x.des,x.sis,x.cnt,x.dif,x.est||'PENDIENTE']));
+  else if(tipo==='pend') filas=[['codigo','barra','descripcion','linea','sublinea','stock_sistema']].concat(listaPend().map(a=>[a[D.i.co],a[D.i.barra],a[D.i.des],D.i.lin>=0?a[D.i.lin]:'',a[D.i.sub],stockAlm(a)]));
+  else filas=[['fecha','usuario','almacen','ubicacion','codigo','barra','descripcion','cantidad','stock_sistema']].concat(todos().map(r=>[r.ts,r.user,r.alm,r.ubic||'',r.co,r.barra,r.des,r.qty,r.sis]));
+  const csv='\ufeff'+filas.map(f=>f.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
+  const b=new Blob([csv],{type:'text/csv;charset=utf-8'}), u=URL.createObjectURL(b), l=document.createElement('a');
+  l.href=u; l.download=`conteo_${CFG.sede}_${CFG.alm}_${tipo}_${new Date().toISOString().slice(0,10)}.csv`; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+
+// ---------- arranque ----------
+async function abrir(){
+  $('sSede').innerHTML=SES.sedes.map(s=>`<option value="${lim(s)}">${NOMSEDE[s]||lim(s)}</option>`).join('');
+  $('sUser').value=SES.nombre; $('quien').innerHTML='Conectado como '+lim(SES.correo)+' · <a href="#" onclick="cerrarSesion();return false">Salir</a>';
+  const c=ls('conteo_cfg'); if(c&&SES.sedes.includes(c.sede)) $('sSede').value=c.sede;
+  const cargar=async()=>{ try{ await cargarStock($('sSede').value); return true }catch(e){ $('sEstado').innerHTML='<small class="no">'+lim(e.message)+'</small> <a href="#" onclick="$(\'sSede\').onchange();return false">Reintentar</a>' } };
+  $('sSede').onchange=cargar;
+  if(await cargar()&&c&&D.almacenes.concat('*').includes(c.alm)) $('sAlm').value=c.alm;
+}
+SES=ls('ses'); if(sesOk()){ $('gate').style.display='none'; abrir() } else { SES=null; pedirEntrada() }
+</script>
+</body>
+</html>
