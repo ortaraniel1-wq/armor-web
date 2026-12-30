@@ -47,7 +47,7 @@ h2{font-size:18px;margin:0 0 4px}
   <div id="avisos"></div>
   <div class="card">
     <div class="kpis" id="tot"></div>
-    <p class="mut" id="nota">Costo = último costo × existencia. Venta = precio 1 × existencia. Solo existencias positivas; los negativos se muestran aparte. Ganancia posible = venta − costo, antes de gastos; supone que el costo y el precio 1 están en la misma moneda y sin IVA.</p>
+    <p class="mut" id="nota">Costo = último costo × existencia. Venta = precio 1 × existencia. Solo existencias positivas; los negativos se muestran aparte.</p>
     <button onclick="cargar()">↻ Actualizar</button>
   </div>
   <div class="card" id="c_alertas"><h2>⚠ Qué revisar</h2><div id="alertas"></div><div id="alista"></div></div>
@@ -122,8 +122,7 @@ function porAlmacen(x) {   // solo para sedes con más de un almacén
 function pintar(S) {
   const orden = SEDES.filter(k => S[k] && S[k].lineas && S[k].lineas.length);
   const T = orden.reduce((t, k) => ({ c: t.c + S[k].costo, v: t.v + S[k].venta }), { c: 0, v: 0 });
-  $('tot').innerHTML = `<div><span class="mut">Total a costo</span><b>${usd(T.c)}</b></div><div><span class="mut">Total a venta</span><b>${usd(T.v)}</b></div>
-    <div><span class="mut">Ganancia posible</span><b>${usd(T.v - T.c)}</b>${pct(T.v - T.c, T.v)} de la venta</div>` +
+  $('tot').innerHTML = `<div><span class="mut">Total a costo</span><b>${usd(T.c)}</b></div><div><span class="mut">Total a venta</span><b>${usd(T.v)}</b></div>` +
     orden.map(k => `<div><span class="mut">${NOM[k]} a costo</span><b>${usd(S[k].costo)}</b></div>`).join('');
   $('sedes').innerHTML = orden.map(k => {
     const x = S[k], c = cambio(x.historial);
@@ -132,7 +131,6 @@ function pintar(S) {
     return `<div class="card"><h2 style="margin:0 0 4px">${NOM[k]}</h2><p class="mut" style="margin:0 0 10px">Actualizado ${esc(x.actualizado)}</p>
       <div class="kpis"><div><span class="mut">A costo</span><b>${usd(x.costo)}</b>${c ? 'vs ' + esc(c.desde) + ': ' + flecha(c.costo) : ''}</div>
       <div><span class="mut">A venta</span><b>${usd(x.venta)}</b>${c ? 'vs ' + esc(c.desde) + ': ' + flecha(c.venta) : ''}</div>
-      <div><span class="mut">Ganancia posible</span><b>${usd(x.venta - x.costo)}</b>${pct(x.venta - x.costo, x.venta)} de la venta</div>
       <div><span class="mut">Productos con existencia</span><b>${x.productos.toLocaleString('es-VE')}</b>${x.negativos} en negativo (${usd(x.neg_costo)} a costo)</div></div>
       ${porAlmacen(x)}
       <details style="margin-top:10px"><summary>Por línea</summary><table><tr><th>Línea</th><th>Costo</th><th>Venta</th><th>Prod.</th><th>Neg.</th></tr>${lin}</table></details>
@@ -163,8 +161,8 @@ function extras(S) {
   const L = {};
   SEDES.forEach(k => ((S[k] || {}).lineas || []).forEach(l => { const o = L[l.linea] = L[l.linea] || { c: 0, v: 0 }; o.c += l.costo; o.v += l.venta; }));
   const F = Object.entries(L).filter(e => e[1].c > 0).sort((a, b) => b[1].c - a[1].c), T = F.reduce((t, e) => t + e[1].c, 0);
-  $('lineas').innerHTML = F.length ? `<div class="scroll"><table><tr><th>Línea</th><th>A costo</th><th style="width:28%"></th><th>Peso</th><th>Ganancia</th></tr>` +
-    F.map(([k, x]) => `<tr><td>${esc(nlin(k))}</td><td>${usd(x.c)}</td><td><div class="barra"><i style="width:${(100 * x.c / F[0][1].c).toFixed(1)}%"></i></div></td><td>${pct(x.c, T)}</td><td>${pct(x.v - x.c, x.v)}</td></tr>`).join('') + '</table></div>' : '<p class="mut">Sin datos.</p>';
+  $('lineas').innerHTML = F.length ? `<div class="scroll"><table><tr><th>Línea</th><th>A costo</th><th style="width:28%"></th><th>Peso</th><th>A venta</th></tr>` +
+    F.map(([k, x]) => `<tr><td>${esc(nlin(k))}</td><td>${usd(x.c)}</td><td><div class="barra"><i style="width:${(100 * x.c / F[0][1].c).toFixed(1)}%"></i></div></td><td>${pct(x.c, T)}</td><td>${usd(x.v)}</td></tr>`).join('') + '</table></div>' : '<p class="mut">Sin datos.</p>';
 
   // El total solo usa días en que enviaron las tres sedes, para no comparar totales incompletos.
   const H = {}; SEDES.forEach(k => H[k] = ((S[k] || {}).historial || []).map(d => ({ dia: d.dia, y: d.costo })));
@@ -194,9 +192,9 @@ function grafica(titulo, d) {
   svg.onpointerleave = () => { mover(u); cr.setAttribute('visibility', 'hidden'); val.innerHTML = base; };
 }
 const ALERTAS = {
-  perdida: ['Precio igual o menor al costo', p => p.uds > 0 && p.costo > 0 && p.precio > 0 && p.precio <= p.costo, 'No dejan ganancia al precio 1.'],
+  perdida: ['Precio igual o menor al costo', p => p.uds > 0 && p.costo > 0 && p.precio > 0 && p.precio <= p.costo, 'Se venden al costo o por debajo.'],
   sinprecio: ['Sin precio de venta', p => p.uds > 0 && p.precio <= 0, 'Tienen existencia y su precio 1 está en cero.'],
-  sincosto: ['Sin costo', p => p.uds > 0 && p.costo <= 0, 'No suman en el valor a costo y hacen ver más ganancia.'],
+  sincosto: ['Sin costo', p => p.uds > 0 && p.costo <= 0, 'No suman en el valor a costo.'],
   negativo: ['Existencia negativa', p => p.uds < 0, 'Se vendió o se movió más de lo que registra Profit. No restan del total.']
 };
 function todos() { return SEDES.flatMap(k => PROD[k] ? PROD[k].lista.map(p => ({ ...p, sede: k })) : []); }
