@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#111111">
 <meta name="robots" content="noindex,nofollow">
 <title>Conteo Armor (PRUEBA)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Conteo Armor">
 <script src="html5-qrcode.min.js"></script>
 <style>
 :root{--am:#FFE600;--ng:#111;--gr:#f2f1ed;--bd:#ddd;--rj:#d62828;--vd:#1b8a3a;--az:#1d4ed8;--tx:#111}
@@ -52,7 +57,7 @@ small.ok{color:var(--vd)}small.no{color:var(--rj)}
 <header><b>CONTEO</b><span style="color:#fff;font-weight:700">ARMOR</span><div class="inf" id="hinf">—</div></header>
 <div id="aviso" style="background:#d62828;color:#fff;text-align:center;font-weight:700;padding:6px;font-size:14px">PRUEBA: estos conteos no van a la hoja real</div>
 <div id="vence" class="hide" style="background:#fff4d6;border-bottom:1px solid #f59e0b;padding:8px;text-align:center;font-size:14px">Tu sesión venció. Puedes seguir contando; se guarda en el teléfono. <button class="bn" style="padding:6px 12px;font-size:14px" onclick="pedirEntrada()">Entrar</button></div>
-<div id="gate" style="position:fixed;inset:0;z-index:99;background:#111;display:flex;align-items:center;justify-content:center;padding:20px"><div style="background:#fff;border-radius:14px;padding:22px;max-width:360px;width:100%;text-align:center"><b style="font-size:20px">CONTEO ARMOR (PRUEBA)</b><p class="mut">Entra con tu cuenta de Google autorizada para contar.</p><div id="gateBtn" style="display:flex;justify-content:center;min-height:44px"></div><p id="gateErr" style="color:#d62828;font-size:14px"></p><a href="#" id="gateX" class="hide" onclick="$('gate').style.display='none';return false">Seguir contando sin entrar</a></div></div>
+<div id="gate" style="position:fixed;inset:0;z-index:99;background:#111;display:flex;align-items:center;justify-content:center;padding:20px"><div style="background:#fff;border-radius:14px;padding:22px;max-width:360px;width:100%;text-align:center"><b style="font-size:20px">CONTEO ARMOR (PRUEBA)</b><p class="mut">Entra con tu cuenta de Google autorizada para contar.</p><div id="gateBtn" style="display:flex;justify-content:center;min-height:44px"></div><p id="gateErr" style="color:#d62828;font-size:14px"></p><button id="gateOff" class="bp hide" style="width:100%;margin-bottom:10px" onclick="abrirSinSenal()">Seguir sin señal</button><a href="#" id="gateX" class="hide" onclick="$('gate').style.display='none';return false">Seguir contando sin entrar</a></div></div>
 <main>
 
 <!-- ============ CONFIGURACION INICIAL ============ -->
@@ -67,6 +72,8 @@ small.ok{color:var(--vd)}small.no{color:var(--rj)}
   <div style="margin-top:14px"><button class="bp" style="width:100%" onclick="empezar()">Empezar</button></div>
   <p class="mut" id="sEstado"></p>
   <p class="mut" id="quien"></p>
+  <button class="bn hide" id="bInst" style="width:100%" onclick="instalar()">📲 Instalar en este teléfono</button>
+  <p class="mut hide" id="iInst">📲 Para instalarla en iPhone: abre este enlace en Safari, pulsa Compartir y luego "Agregar a inicio".</p>
 </section>
 
 <!-- ============ APP ============ -->
@@ -160,11 +167,26 @@ const lim=s=>String(s??'').replace(/[<>"'`&\\]/g,' ');   // nada de lo que se mu
 
 // ---------- entrada con Google ----------
 let SES=null, gis=false;
+let ID=ls('quien'), SIN=false;      // última persona que entró en este teléfono; SIN = abierto sin señal
+const yo=()=>SES||ID;
+// Copia del stock y de lo ya contado, para abrir sin señal. Dura 24 horas y se borra al salir. No guarda precios.
+const DIA=864e5; let bdP=null;
+function bd(){ return bdP||(bdP=new Promise((ok,no)=>{ const q=indexedDB.open(PRE+'copias',1); q.onupgradeneeded=()=>q.result.createObjectStore('c'); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error) }).catch(e=>{ bdP=null; throw e })) }
+async function copia(modo,f){ const b=await bd(); return new Promise((ok,no)=>{ const t=b.transaction('c',modo), q=f(t.objectStore('c')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error) }) }
+async function copiaGuardar(k,d){ try{ await copia('readwrite',o=>o.put({t:Date.now(),d},k)) }catch(e){} }
+async function copiaLeer(k){ try{ const x=await copia('readonly',o=>o.get(k)); if(x&&Date.now()-x.t<DIA&&x.t<=Date.now()+6e4) return x; if(x) await copia('readwrite',o=>o.delete(k)) }catch(e){} return null }
+async function copiasBorrar(){ ID=null; ls('quien',null); try{ await copia('readwrite',o=>o.clear()) }catch(e){} }
+const sinRed=e=>e instanceof TypeError||e instanceof SyntaxError;
+async function pedir(cuerpo,ms){
+  const c=new AbortController(), t=setTimeout(()=>c.abort(),ms||60000);
+  try{ return await (await fetch(API_URL,{method:'POST',body:JSON.stringify(cuerpo),signal:c.signal})).json() }
+  catch(e){ if(c.signal.aborted) throw new TypeError('sin respuesta'); throw e }
+  finally{ clearTimeout(t) }
+}
 function sesOk(){ return SES && SES.vence>Date.now()+60000 }
-async function api(accion,d){
+async function api(accion,d,ms){
   if(!sesOk()){ venció(); throw new Error('Tu sesión venció') }
-  const tk=SES.token, r=await fetch(API_URL,{method:'POST',body:JSON.stringify(Object.assign({},d,{accion,token:tk}))});
-  const j=await r.json();
+  const tk=SES.token, j=await pedir(Object.assign({},d,{accion,token:tk}),ms);
   if(j.error==='SESION'){ if(SES&&SES.token===tk){ SES=null; ls('ses',null); venció() } throw new Error('Tu sesión venció') }
   if(!j.ok) throw new Error(j.error||'Error del servidor');
   return j;
@@ -172,20 +194,27 @@ async function api(accion,d){
 function contando(){ return !$('vApp').classList.contains('hide') }
 function venció(){ if(contando()) $('vence').classList.remove('hide'); else pedirEntrada('Tu sesión venció. Entra de nuevo.') }
 function pedirEntrada(m){
-  $('gate').style.display='flex'; $('gateErr').textContent=m||''; $('gateX').classList.toggle('hide',!contando());
+  $('gate').style.display='flex'; $('gateErr').textContent=m||''; $('gateOff').classList.add('hide'); $('gateX').classList.toggle('hide',!contando());
   if(gis) return boton();
   const sc=document.createElement('script'); sc.src='https://accounts.google.com/gsi/client';
   sc.onload=()=>{ gis=true; google.accounts.id.initialize({client_id:CLIENT_ID,callback:r=>entrar(r.credential)}); boton() };
-  sc.onerror=()=>{ sc.remove(); $('gateErr').textContent='No se pudo cargar Google. Revisa el internet y recarga la página.' };
+  sc.onerror=()=>{ sc.remove(); $('gateErr').textContent='No hay conexión con Google. Revisa el internet y vuelve a abrir la app.'; ofrecerSinSenal() };
   document.head.appendChild(sc);
 }
 function boton(){ $('gateBtn').innerHTML=''; google.accounts.id.renderButton($('gateBtn'),{theme:'filled_black',size:'large',text:'signin_with',locale:'es',width:280}) }
+async function ofrecerSinSenal(){
+  if(contando()||!ID) return;
+  for(const s of ID.sedes) if(await copiaLeer('stock|'+ID.correo+'|'+s)) return $('gateOff').classList.remove('hide');
+}
+async function abrirSinSenal(){ SIN=true; $('gate').style.display='none'; await abrir() }
 async function entrar(credential){
   $('gateErr').textContent='Verificando…';
   try{
-    const j=await (await fetch(API_URL,{method:'POST',body:JSON.stringify({accion:'entrar_google',credential})})).json();
-    if(!j.ok){ $('gateErr').textContent=j.error||'No autorizado.'; return }
-    SES={token:j.token,nombre:j.nombre,correo:j.correo,sedes:j.sedes,vence:j.vence}; ls('ses',SES);
+    const j=await pedir({accion:'entrar_google',credential});
+    if(!j.ok){ if(/no está autorizada/.test(j.error||'')) await copiasBorrar(); $('gateErr').textContent=j.error||'No autorizado.'; return }
+    SES={token:j.token,nombre:j.nombre,correo:j.correo,sedes:j.sedes,vence:j.vence}; ls('ses',SES); SIN=false;
+    if(ID&&ID.correo!==SES.correo) await copiasBorrar();
+    ID={nombre:SES.nombre,correo:SES.correo,sedes:SES.sedes}; ls('quien',ID);
     $('gate').style.display='none'; $('vence').classList.add('hide');
     if(contando() && CFG.correo===SES.correo && SES.sedes.includes(CFG.sede)) return sincronizar();
     if(contando()) salir();
@@ -193,19 +222,28 @@ async function entrar(credential){
   }catch(e){ $('gateErr').textContent='Sin conexión con el servidor. Intenta de nuevo.' }
 }
 async function cerrarSesion(){
-  const n=porEnviar(); if(n&&!confirm('Tienes '+n+' conteos sin enviar. Se quedan en este teléfono hasta que vuelvas a entrar con '+SES.correo+'. ¿Salir?')) return;
-  try{ await api('salir',{}) }catch(e){} SES=null; ls('ses',null); location.reload();
+  const n=porEnviar(); if(n&&!confirm('Tienes '+n+' conteos sin enviar. Se quedan en este teléfono hasta que vuelvas a entrar con '+yo().correo+'. ¿Salir?')) return;
+  try{ await api('salir',{}) }catch(e){} await copiasBorrar(); SES=null; ls('ses',null); location.reload();
 }
 // Conteos de esta cuenta sin enviar, de cualquier sede o almacén
-function misClaves(){ const p=PRE+'reg|'+SES.correo+'|'; return Object.keys(localStorage).filter(k=>k.startsWith(p)).map(k=>k.slice(PRE.length)) }
-function porEnviar(){ return SES?misClaves().reduce((n,k)=>n+(ls(k)||[]).filter(r=>!r.env).length,0):0 }
+function misClaves(){ const p=PRE+'reg|'+yo().correo+'|'; return Object.keys(localStorage).filter(k=>k.startsWith(p)).map(k=>k.slice(PRE.length)) }
+function porEnviar(){ return yo()?misClaves().reduce((n,k)=>n+(ls(k)||[]).filter(r=>!r.env).length,0):0 }
 
 // ---------- carga del stock ----------
+let copiando=null;
 async function cargarStock(sede){
   $('sEstado').textContent='Cargando stock de '+sede+'…';
-  D=null; const N=(await api('stock',{sede})).stock; if($('sSede').value!==sede) return;
-  N.items.forEach(a=>a.forEach((v,i)=>{ if(typeof v==='string') a[i]=i===0?v:lim(v) }));
-  N.items=N.items.filter(a=>!/[<>"'`&\\]/.test(a[0]));
+  // Lo cargado antes se conserva hasta tener el nuevo: si falla la señal se puede seguir.
+  const kc='stock|'+yo().correo+'|'+sede, cp=await copiaLeer(kc); let N=null, guardada=0;
+  if(SIN&&!sesOk()){ if(!cp) throw new Error('Sin señal no hay stock guardado de esta sede'); N=cp.d; guardada=cp.t }
+  else try{ N=(await api('stock',{sede},cp?20000:90000)).stock }
+  catch(e){ if(!sinRed(e)) throw e; if(!cp) throw new Error('Sin conexión. No se pudo cargar el stock.'); N=cp.d; guardada=cp.t }
+  if($('sSede').value!==sede) return;
+  if(!guardada){
+    N.items.forEach(a=>a.forEach((v,i)=>{ if(typeof v==='string') a[i]=i===0?v:lim(v) }));
+    N.items=N.items.filter(a=>!/[<>"'`&\\]/.test(a[0]));
+    copiando=copiaGuardar(kc,{sede:N.sede,actualizado:N.actualizado,fecha:N.fecha,almacenes:N.almacenes,cols:N.cols,items:N.items});
+  }
   D=N; IDX=new Map(); D._carga=Date.now();
   const c=D.cols, ix=n=>c.indexOf(n);
   D.i={co:ix('codigo'),barra:ix('barra'),ref:ix('ref'),des:ix('descripcion'),lin:ix('linea'),sub:ix('sublinea'),uni:ix('unidad'),rel:ix('relac_aut'),eq:ix('equi_uni1'),tot:ix('stock_total')};
@@ -215,8 +253,11 @@ async function cargarStock(sede){
   $('pLin').innerHTML='<option value="">Todas las líneas</option>'+lins.map(s=>`<option>${s}</option>`).join('');
   $('pLin').style.display=lins.length?'':'none';
   llenarSubs();
-  $('sEstado').innerHTML=`<small class="ok">✔ ${D.items.length.toLocaleString('es-VE')} artículos · stock del ${D.actualizado}</small>`;
+  $('sEstado').innerHTML=`<small class="ok">✔ ${D.items.length.toLocaleString('es-VE')} artículos · stock del ${D.actualizado}</small>${viejo()}${guardada?`<br><small class="no">📴 Sin señal: usando lo guardado en este teléfono (${hora(guardada)})</small>`:''}`;
+  return !guardada;
 }
+function viejo(){ const h=D.fecha?(Date.now()-new Date(D.fecha+(/[zZ]|[+-]\d\d:\d\d$/.test(D.fecha)?'':'-04:00')))/36e5:0;
+  return h>3?`<br><small class="no">⚠️ Este stock tiene ${Math.floor(h)} horas sin actualizarse</small>`:'' }
 function llenarSubs(){
   const l=$('pLin').value;
   const subs=[...new Set(D.items.filter(a=>!l||a[D.i.lin]===l).map(a=>a[D.i.sub]))].sort();
@@ -225,10 +266,13 @@ function llenarSubs(){
 function stockAlm(a){ if(CFG.alm==='*') return a[D.i.tot]; return a[D.cols.indexOf('stock_'+CFG.alm)]||0 }
 
 // ---------- inicio ----------
+let LISTO=false, REMC=false, ULTOK=false;   // LISTO: ya se sabe lo contado por los demás
 async function empezar(){
-  if(!sesOk()) return pedirEntrada();
+  if(!sesOk()&&!SIN) return pedirEntrada();
   if(!D||D.sede!==$('sSede').value) return toast('Espera a que cargue el stock');
-  REM=[]; CFG={sede:$('sSede').value,user:SES.nombre,correo:SES.correo,alm:$('sAlm').value}; ls('conteo_cfg',CFG);
+  const n={sede:$('sSede').value,user:yo().nombre,correo:yo().correo,alm:$('sAlm').value}, cr=await copiaLeer('rem|'+n.correo+'|'+n.sede+'|'+n.alm);
+  if(SIN&&!sesOk()&&!cr) return toast('Sin señal solo puedes abrir un almacén que ya hayas abierto en las últimas 24 horas en este teléfono',4500);
+  REM=cr?cr.d:[]; REMC=!!cr; LISTO=ULTOK=false; CFG=n; ls('conteo_cfg',CFG);
   LOC=ls(KEY())||[]; $('ubic').value=ls('conteo_ubic')||'';
   $('vSetup').classList.add('hide'); $('vApp').classList.remove('hide');
   pintarHeader(); pintarUlt(); sincronizar();
@@ -308,11 +352,16 @@ function badgeEstado(e){
   if(e==='RECHEQUEAR') return '<span class="badge" style="background:#7c3aed">🔁 RECHEQUEAR</span>';
   return '';
 }
+// Hoy: solo la hora. Otro día: también la fecha, para no confundir un conteo viejo con uno de hoy.
+function hora(t){ const d=new Date(t); if(isNaN(d)) return '';
+  const h=d.toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'});
+  return d.toDateString()===new Date().toDateString()?'hoy '+h:d.toLocaleDateString('es-VE',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+h }
+// Cantidad muy por encima del stock: casi siempre es un código escrito en el campo equivocado.
+function rara(v,s,des){ return !(v>100 && v>3*Math.max(Number(s)||0,0)) || confirm('⚠️ REVISA LA CANTIDAD\n'+des+'\n\nVas a guardar: '+fmt(v)+'\nEl sistema tiene: '+fmt(Number(s)||0)+'\n\n¿Seguro que no es un código?') }
 function quienes(co){
   const an=anulados();
   const L=todos().filter(r=>r.co===co&&!r.anula&&!an.has(r.id));
   if(!L.length) return '';
-  const hora=t=>new Date(t).toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'});
   const ubs=[...new Set(L.map(r=>U(r.ubic)))];
   const aqui=U(ubicActual()), mismo=aqui && ubs.includes(aqui);
   const filas=ubs.map(u=>{ const R=L.filter(r=>U(r.ubic)===u); const ult=R[R.length-1];
@@ -363,12 +412,19 @@ function teclado(id,equi){
     <div class="pv" id="pv_${id}"></div>`;
 }
 function nuevoReg(o){ return Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:new Date().toISOString(),sede:CFG.sede,alm:CFG.alm,user:CFG.user,ubic:ubicActual(),env:false},o) }
+function sabeLoContado(){
+  if(LISTO) return true;
+  if(ocupado){ toast('Espera unos segundos: estoy trayendo lo que ya se contó',2500); return false }
+  return confirm('No pude traer lo que ya contaron los demás en este almacén. Si alguien ya contó este producto, puede quedar sumado dos veces.\n\n¿Guardar de todas formas?');
+}
 function fijar(k){
+  if(!sabeLoContado()) return;
   const ub=ubicActual();
   if(!ub){ toast('Primero pon dónde estás contando (pasillo/estante)',2500); $('ubic').focus(); return }
   const txt=$('q_'+k).value, v=evalCant(txt); if(isNaN(v))return toast('Escribe la cantidad correcta');
   const a=D.items[k], co=a[D.i.co], antes=contadoEn(co,ub), d=Math.round((v-antes)*1000)/1000, tot=contadoDe(co);
   if(d===0) return toast('En '+ub+' ya hay '+fmt(v));
+  if(!rara(v,stockAlm(a),a[D.i.des])) return;
   const habia=todos().some(r=>r.co===co&&!r.anula&&!anulados().has(r.id)&&U(r.ubic)===U(ub));
   if(habia && !confirm('GUARDAR en '+ub+':\n'+a[D.i.des]+'\n\nAquí había: '+fmt(antes)+'  →  quedará: '+fmt(v)+'\nTotal del producto: '+fmt(tot)+'  →  '+fmt(tot+d)+'\n\n(Reemplaza lo de este estante. Los demás estantes no cambian)\n¿Seguro?')) return;
   LOC.push(nuevoReg({co,barra:a[D.i.barra],des:a[D.i.des],qty:d,sis:stockAlm(a),fija:v}));
@@ -386,6 +442,7 @@ function guardar(k){
 function guardarNuevo(barra){
   if(!ubicActual()){ toast('Primero pon dónde estás contando (pasillo/estante)',2500); $('ubic').focus(); return }
   const v=evalCant($('nQty').value); if(isNaN(v))return toast('Revisa la cantidad');
+  if(!rara(v,0,$('nDes').value||'Producto que no existe')) return;
   LOC.push(nuevoReg({co:'NUEVO',barra,des:lim($('nDes').value||'SIN DESCRIPCION').toUpperCase(),qty:v,sis:0}));
   ls(KEY(),LOC); toast('✔ Guardado como NO EXISTE'); $('res').innerHTML=''; $('qBus').value=''; pintarUlt(); sincronizar();
 }
@@ -403,6 +460,7 @@ function editar(id){
   const n=evalCant(v);
   if(isNaN(n)) return toast('Cantidad inválida');
   if(n===Number(r.qty)) return;
+  if(!rara(n,r.sis,r.des)) return;
   if(!r.env&&!r.int){ r.qty=n; r.ts=new Date().toISOString(); r.corrige=r.corrige||'local' }
   else {
     LOC.push(nuevoReg({co:r.co,barra:r.barra,des:r.des,qty:-r.qty,sis:r.sis,anula:id,ubic:r.ubic,corregido:true}));
@@ -413,13 +471,14 @@ function editar(id){
 function limpiarLocal(){
   const n=LOC.filter(r=>!r.env).length;
   if(n) return toast('No se puede: hay '+n+' conteos sin enviar',3000);
+  if(!ULTOK) return toast('Necesitas señal para limpiar la copia',3000);
   if(!confirm('Quita de este teléfono la copia de '+CFG.sede+' '+CFG.alm+'. Lo que ya está en la hoja no se borra. ¿Seguir?'))return;
   LOC=[]; ls(KEY(),LOC); pintarUlt(); pintarRes(); toast('Copia local borrada'); sincronizar() }
 function pintarUlt(){
   const an=anulados();
   const mios=LOC.filter(r=>!r.anula).slice(-15).reverse();
   const corr=new Set(LOC.filter(x=>x.anula&&x.corregido).map(x=>String(x.anula)));
-  $('ult').innerHTML=mios.length?mios.map(r=>{const x=an.has(r.id);return `<div class="it" style="${x?'opacity:.45':''}"><div style="${x?'text-decoration:line-through':''}">${r.corrige?'<span class="badge vd">CORREGIDO</span>':''}${r.fija!==undefined?'<span class="badge az">AQUÍ = '+fmt(r.fija)+'</span>':''}${r.des}<br><span class="mut">${r.co} · 📍${r.ubic||'-'} · ${new Date(r.ts).toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'})} ${r.env?'☁':'⏳'}</span></div><div class="q">${r.fija!==undefined?(r.qty>0?'+':'')+fmt(r.qty):fmt(r.qty)}<br>${x?`<span class="mut">${corr.has(r.id)?'corregido':'borrado'}</span>`:`${r.fija!==undefined?'':`<a href="#" onclick="editar('${r.id}');return false" style="color:var(--az);font-weight:700">editar</a> · `}<a href="#" onclick="borrar('${r.id}');return false" class="mut">borrar</a>`}</div></div>`}).join(''):'<p class="mut">Todavía no has contado nada.</p>';
+  $('ult').innerHTML=mios.length?mios.map(r=>{const x=an.has(r.id);return `<div class="it" style="${x?'opacity:.45':''}"><div style="${x?'text-decoration:line-through':''}">${r.corrige?'<span class="badge vd">CORREGIDO</span>':''}${r.fija!==undefined?'<span class="badge az">AQUÍ = '+fmt(r.fija)+'</span>':''}${r.des}<br><span class="mut">${r.co} · 📍${r.ubic||'-'} · ${hora(r.ts)} ${r.env?'☁':'⏳'}</span></div><div class="q">${r.fija!==undefined?(r.qty>0?'+':'')+fmt(r.qty):fmt(r.qty)}<br>${x?`<span class="mut">${corr.has(r.id)?'corregido':'borrado'}</span>`:`${r.fija!==undefined?'':`<a href="#" onclick="editar('${r.id}');return false" style="color:var(--az);font-weight:700">editar</a> · `}<a href="#" onclick="borrar('${r.id}');return false" class="mut">borrar</a>`}</div></div>`}).join(''):'<p class="mut">Todavía no has contado nada.</p>';
 }
 
 // ---------- sincronizar con Google Sheets ----------
@@ -445,17 +504,18 @@ async function sincro(){
     const j=await api('leer',{sede,alm});
     if(CFG.sede!==sede||CFG.alm!==alm) return;
     REM=j.filas.map(r=>{ ['user','co','barra','des','ubic','estado','id'].forEach(c=>r[c]=lim(r[c]).trim()); return r });
+    LISTO=ULTOK=true; copiando=copiaGuardar('rem|'+CFG.correo+'|'+sede+'|'+alm,REM);
     const est=new Map(REM.map(r=>[r.id,r.estado])); LOC.forEach(r=>{ if(est.has(r.id)) r.estado=est.get(r.id) });
     if(fallo) throw fallo;
     $('sync').innerHTML='<small class="ok">· sincronizado '+new Date().toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'})+'</small>';
-  }catch(e){ const m=e instanceof TypeError||e instanceof SyntaxError?'sin conexión':lim(e.message); $('sync').innerHTML='<small class="no">· '+m+' · '+porEnviarCfg()+' por enviar</small>' }
+  }catch(e){ ULTOK=false; if(REMC&&CFG.sede===sede&&CFG.alm===alm) LISTO=true; const m=sinRed(e)?'sin conexión':lim(e.message); $('sync').innerHTML='<small class="no">· '+m+' · '+porEnviarCfg()+' por enviar</small>' }
   pintarUlt();
 }
 function porEnviarCfg(){ return SES?porEnviar():LOC.filter(r=>!r.env).length }
 addEventListener('online',()=>{ if(contando()) sincronizar() });
 setInterval(()=>{ if(CFG.sede&&!$('vApp').classList.contains('hide')) sincronizar() },60000);
 
-async function refrescarTodo(){ try{ await cargarStock(CFG.sede); pintarHeader(); await sincronizar(); pintarPend(); toast('Actualizado') }catch(e){ toast(e.message) } }
+async function refrescarTodo(){ try{ const nuevo=await cargarStock(CFG.sede); pintarHeader(); await sincronizar(); pintarPend(); toast(nuevo?'Actualizado':'Sin señal: sigues con lo guardado en el teléfono',3000) }catch(e){ toast(e.message) } }
 
 // ---------- pendientes ----------
 function contadosSet(){ const m=new Map(); todos().forEach(r=>m.set(r.co,(m.get(r.co)||0)+Number(r.qty))); return m }
@@ -497,14 +557,22 @@ function exportar(tipo){
 
 // ---------- arranque ----------
 async function abrir(){
-  $('sSede').innerHTML=SES.sedes.map(s=>`<option value="${lim(s)}">${NOMSEDE[s]||lim(s)}</option>`).join('');
-  $('sUser').value=SES.nombre; $('quien').innerHTML='Conectado como '+lim(SES.correo)+' · <a href="#" onclick="cerrarSesion();return false">Salir</a>';
-  const c=ls('conteo_cfg'); if(c&&SES.sedes.includes(c.sede)) $('sSede').value=c.sede;
+  const Y=yo(); $('sSede').innerHTML=Y.sedes.map(s=>`<option value="${lim(s)}">${NOMSEDE[s]||lim(s)}</option>`).join('');
+  $('sUser').value=Y.nombre; $('quien').innerHTML=(SIN?'Sin señal · ':'Conectado como ')+lim(Y.correo)+' · <a href="#" onclick="cerrarSesion();return false">Salir</a>';
+  const c=ls('conteo_cfg'); if(c&&Y.sedes.includes(c.sede)) $('sSede').value=c.sede;
   const cargar=async()=>{ try{ await cargarStock($('sSede').value); return true }catch(e){ $('sEstado').innerHTML='<small class="no">'+lim(e.message)+'</small> <a href="#" onclick="$(\'sSede\').onchange();return false">Reintentar</a>' } };
   $('sSede').onchange=cargar;
   if(await cargar()&&c&&D.almacenes.concat('*').includes(c.alm)) $('sAlm').value=c.alm;
 }
-SES=ls('ses'); if(sesOk()){ $('gate').style.display='none'; abrir() } else { SES=null; pedirEntrada() }
+let INST=null; const instalada=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); INST=e; $('bInst').classList.remove('hide') });
+addEventListener('appinstalled',()=>{ INST=null; $('bInst').classList.add('hide'); toast('✔ Instalada. Búscala en tu pantalla de inicio',3500) });
+async function instalar(){ if(!INST) return; const p=INST; INST=null; $('bInst').classList.add('hide'); p.prompt() }
+if(!instalada&&/iPhone|iPad|iPod/.test(navigator.userAgent)) $('iInst').classList.remove('hide');
+if('serviceWorker' in navigator&&/^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+SES=ls('ses'); if(SES&&!ID){ ID={nombre:SES.nombre,correo:SES.correo,sedes:SES.sedes}; ls('quien',ID) }
+if(sesOk()){ $('gate').style.display='none'; abrir() } else { SES=null; pedirEntrada() }
 </script>
 </body>
 </html>
