@@ -82,6 +82,7 @@ small.ok{color:var(--vd)}small.no{color:var(--rj)}
     <button id="t1" class="on" onclick="tab(1)">Contar</button>
     <button id="t2" onclick="tab(2)">Pendientes</button>
     <button id="t3" onclick="tab(3)">Resumen</button>
+    <button id="t4" class="hide" onclick="tab(4)">Traslado</button>
   </div>
 
   <!-- CONTAR -->
@@ -135,6 +136,37 @@ small.ok{color:var(--vd)}small.no{color:var(--rj)}
       <label>Diferencias por ajustar (contado − sistema)</label>
       <div id="rLis"></div>
     </div>
+  </div>
+
+  <!-- TRASLADO (solo Boleíta) -->
+  <div id="p4" class="hide">
+    <div class="tabs">
+      <button id="tv1" class="on" onclick="tVer(1)">Nuevo</button>
+      <button id="tv2" onclick="tVer(2)">Registrados</button>
+    </div>
+    <p class="mut" id="tEst" style="margin:0 0 8px"></p>
+    <div id="tCam"></div>
+    <div id="tP1">
+      <div class="card">
+        <div class="row">
+          <div><label style="margin-top:0">Sale de</label><select id="tOri" onchange="tCampo()"></select></div>
+          <div><label style="margin-top:0">Va para</label><select id="tDes" onchange="tCampo()"></select></div>
+        </div>
+        <button class="bn" id="tbCam" style="width:100%;margin-top:12px" onclick="tCamara('tprod')">📷 Escanear producto</button>
+        <label>O escribe código / barra / descripción</label>
+        <div class="row"><input id="tBus" inputmode="search" placeholder="Barra o código" onkeydown="if(event.key==='Enter')tBuscar(this.value)"><button class="bg" style="flex:0 0 80px" onclick="tBuscar($('tBus').value)">Buscar</button></div>
+        <div id="tRes"></div>
+      </div>
+      <div class="card">
+        <b id="tTit">Productos del traslado</b>
+        <div id="tLis"></div>
+        <label>Nota (opcional)</label>
+        <input id="tNota" maxlength="200" oninput="tCampo()" autocomplete="off">
+        <button class="bp" id="tEnv" style="width:100%;margin-top:12px" onclick="tEnviar()">Registrar traslado</button>
+        <button class="bg" id="tVac" style="width:100%;margin-top:8px;font-size:13px" onclick="tVaciar()">Vaciar</button>
+      </div>
+    </div>
+    <div id="tP2" class="hide"></div>
   </div>
 </section>
 </main>
@@ -275,11 +307,11 @@ async function empezar(){
   REM=cr?cr.d:[]; REMC=!!cr; LISTO=ULTOK=false; CFG=n; ls('conteo_cfg',CFG);
   LOC=ls(KEY())||[]; $('ubic').value=ls('conteo_ubic')||'';
   $('vSetup').classList.add('hide'); $('vApp').classList.remove('hide');
-  pintarHeader(); pintarUlt(); sincronizar();
+  tPreparar(); tab(1); pintarHeader(); pintarUlt(); sincronizar();
 }
 function salir(){ cerrarCam(); $('vApp').classList.add('hide'); $('vSetup').classList.remove('hide') }
 function pintarHeader(){ $('hinf').innerHTML=`${CFG.sede} · ${CFG.alm==='*'?'TODOS':CFG.alm}<br>${CFG.user} · stock ${D.actualizado}` }
-function tab(n){[1,2,3].forEach(i=>{$('p'+i).classList.toggle('hide',i!==n);$('t'+i).classList.toggle('on',i===n)}); if(n!==1)cerrarCam(); if(n===2)pintarPend(); if(n===3)pintarRes()}
+function tab(n){[1,2,3,4].forEach(i=>{$('p'+i).classList.toggle('hide',i!==n);$('t'+i).classList.toggle('on',i===n)}); if(n!==1)cerrarCam(); if(n===2)pintarPend(); if(n===3)pintarRes(); if(n===4)tAbrir()}
 
 // ---------- camara ----------
 let modoCam='prod';
@@ -291,14 +323,15 @@ function ponerUbic(txt){
 async function camara(modo){
   modo=modo||'prod'; audioOn();
   if(lector){ const era=modoCam; await cerrarCamAsync(); if(era===modo) return }
-  modoCam=modo;
+  modoCam=modo; if(modo==='prod'||modo==='ubic') $('p1').querySelector('.card').insertBefore($('lector'),$('bCam').parentNode);
   $('lector').classList.remove('hide');
-  if(modo==='ubic') $('bUbic').textContent='✖ Cerrar'; else $('bCam').textContent='✖ Cerrar cámara';
+  if(modo==='ubic') $('bUbic').textContent='✖ Cerrar'; else if(modo[0]==='t') $('tbCam').textContent='✖ Cerrar cámara'; else $('bCam').textContent='✖ Cerrar cámara';
   lector=new Html5Qrcode('lector',{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.ITF],experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
   let ultimo='',t0=0;
   try{
     await lector.start({facingMode:'environment'},{fps:12,qrbox:{width:260,height:120}},txt=>{
       const ahora=Date.now(); if(txt===ultimo&&ahora-t0<2500)return; ultimo=txt;t0=ahora;
+      if(modoCam[0]==='t') return tLeido(txt);
       if(modoCam==='ubic' || /^UB-/i.test(txt)){ ponerUbic(txt); modoCam='prod'; $('bUbic').textContent='📍 Escanear ubicación'; $('bCam').textContent='✖ Cerrar cámara'; return }
       cerrarCam(); $('qBus').value=txt;
       buscar(txt).then(()=>{ try{ $('res').scrollIntoView({behavior:'smooth',block:'start'}) }catch(e){} });
@@ -309,7 +342,7 @@ function cerrarCam(){ cerrarCamAsync() }
 async function cerrarCamAsync(){
   const l=lector; lector=null;
   if(l){ try{ await l.stop() }catch(e){} try{ l.clear() }catch(e){} }
-  $('lector').classList.add('hide'); $('bCam').textContent='📷 Escanear producto'; $('bUbic').textContent='📍 Escanear ubicación';
+  $('lector').classList.add('hide'); $('bCam').textContent='📷 Escanear producto'; $('bUbic').textContent='📍 Escanear ubicación'; $('tbCam').textContent='📷 Escanear producto';
 }
 
 // ---------- buscar ----------
@@ -553,6 +586,168 @@ function exportar(tipo){
   const csv='\ufeff'+filas.map(f=>f.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
   const b=new Blob([csv],{type:'text/csv;charset=utf-8'}), u=URL.createObjectURL(b), l=document.createElement('a');
   l.href=u; l.download=`conteo_${CFG.sede}_${CFG.alm}_${tipo}_${new Date().toISOString().slice(0,10)}.csv`; l.click(); setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+
+// ---------- traslados entre almacenes (solo Boleíta) ----------
+// TR: borrador de este teléfono. TL: lo que dice el servidor.
+const SEDE_TRAS='BOLEITA', LIN_SERIAL='TECN', EXTRA={GUAIRA:'La Guaira'};   // EXTRA: lugares de donde llega mercancía, sin existencia en esta sede
+const nomA=a=>EXTRA[a]||a;
+let TR=null, TL=null, TOK=false, TVER=1, serDe=null, tOcup=false;
+const kTras=()=>'tras|'+CFG.correo+'|'+CFG.sede;
+const tNuevo=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),ori:CFG.alm!=='*'?CFG.alm:D.almacenes[0],des:'',nota:'',items:[],int:false});
+const tGuardar=()=>ls(kTras(),TR);
+const cs=s=>lim(s).replace(/[\s:*?]/g,'').toUpperCase();
+function tPreparar(){
+  const si=CFG.sede===SEDE_TRAS&&D.almacenes.length>1; $('t4').classList.toggle('hide',!si); TL=null; TOK=false; if(!si) return;
+  TR=ls(kTras())||tNuevo(); if(!TR.des) TR.des=D.almacenes.find(a=>a!==TR.ori);
+  const op=D.almacenes.map(a=>`<option>${lim(a)}</option>`).join(''); $('tOri').innerHTML=op+Object.keys(EXTRA).map(a=>`<option value="${a}">${EXTRA[a]}</option>`).join(''); $('tDes').innerHTML=op; $('tRes').innerHTML='';
+}
+function tAbrir(){ $('tOri').value=TR.ori; $('tDes').value=TR.des; $('tNota').value=TR.nota; tVer(TVER); tCargar() }
+function tVer(n){ TVER=n; cerrarCam(); [1,2].forEach(i=>{ $('tP'+i).classList.toggle('hide',i!==n); $('tv'+i).classList.toggle('on',i===n) }); tPintar() }
+function tCampo(){ if(TR.int) return tAbrir(); TR.ori=$('tOri').value; TR.des=$('tDes').value; TR.nota=lim($('tNota').value); tGuardar(); tPintarNuevo() }
+function tLimpio(t){ ['numero','fecha','origen','destino','estado','usuario','correo','nota','anulo','motivo','profit','cola','aprobo','error'].forEach(c=>t[c]=lim(t[c])); t.id=String(t.id).replace(/[^a-z0-9]/g,'');
+  t.items.forEach(x=>{ x.co=lim(x.co); x.barra=lim(x.barra); x.des=lim(x.des); x.n=Number(x.n); x.qty=Number(x.qty); x.ser=x.ser.map(cs) }); return t }
+async function tCargar(){
+  const sede=CFG.sede; $('tEst').textContent='Actualizando…';
+  try{
+    const j=await api('tras_leer',{sede}); if(CFG.sede!==sede) return;
+    TL=j; TL.lista=j.lista.map(tLimpio); TOK=true;
+    // Quedó la duda de si el envío llegó: ahora se sabe.
+    if(TR.int){ const t=TL.lista.find(x=>x.id===TR.id); if(t){ tListo(t) } else { TR.int=false; tGuardar() } }
+    $('tEst').innerHTML='<small class="ok">Actualizado '+hora(Date.now())+'</small> · <a href="#" onclick="tCargar();return false">↻ Actualizar</a>';
+  }catch(e){ TOK=false; $('tEst').innerHTML='<small class="no">'+(sinRed(e)?'Sin conexión: puedes armar el traslado, pero para registrarlo hace falta señal.':lim(e.message))+'</small> <a href="#" onclick="tCargar();return false">Reintentar</a>' }
+  tPintar();
+}
+function tPintar(){
+  // Con algo en camino a Profit, la lista se actualiza sola cada 30 s mientras se ve.
+  clearTimeout(tReloj); if(TL&&TVER===2&&TL.lista.some(enCola)) tReloj=setTimeout(()=>{ if(!document.hidden&&!tOcup&&TVER===2&&!$('p4').classList.contains('hide')) tCargar(); else tPintar() },30000);
+  const n=TL?TL.lista.filter(faltaProfit).length:0; $('tv2').textContent='Registrados'+(n?' ('+n+')':'');
+  if(TVER===1) tPintarNuevo(); else tPintarHist();
+}
+const faltaProfit=t=>t.estado!=='ANULADO'&&!t.profit;
+const enCola=t=>faltaProfit(t)&&(t.cola==='APROBADO'||t.cola==='CARGANDO');
+let tReloj=0;
+const artDe=co=>{ for(const k of IDX.get(nz(co))||[]) if(D.items[k][D.i.co]===co) return D.items[k]; return null };
+const stkEn=(a,al)=>a?Number(a[D.cols.indexOf('stock_'+al)])||0:0;
+// Lo que entró menos lo que salió en traslados que todavía no están en Profit.
+function tMovido(co,al){ return TL?TL.lista.filter(faltaProfit).reduce((s,t)=>s+(t.destino===al?1:t.origen===al?-1:0)*t.items.filter(x=>x.co===co).reduce((q,x)=>q+x.qty,0),0):0 }
+function tContando(co){ if(!TL||!TL.contados) return []; return [TR.ori,TR.des].filter(al=>[al,'*'].some(k=>(TL.contados[k]||[]).includes(co))) }
+
+// --- cámara: usa el mismo lector del conteo, movido a esta pestaña
+async function tCamara(modo){ $('tCam').appendChild($('lector')); await camara(modo); if(lector) $('tCam').scrollIntoView({block:'center'}) }
+function tLeido(txt){
+  if(modoCam==='tprod'){ cerrarCam(); tBuscar(txt); return }
+  if(modoCam==='tser') return tSerial(serDe,txt);
+}
+
+// --- armar el traslado
+function tBuscar(q){
+  if(TR.int) return toast('Primero hay que confirmar el envío anterior',2500);
+  q=lim(q).trim(); if(!q) return;
+  let H=[...(IDX.get(nz(q))||[])];
+  if(!H.length&&q.length>=3&&isNaN(q)){ const P=q.toUpperCase().split(/\s+/).filter(Boolean);
+    D.items.forEach((a,k)=>{ const d=a[D.i.des].toUpperCase(); if(P.every(p=>d.includes(p))) H.push(k) }); }
+  H.sort((x,y)=>stkEn(D.items[y],EXTRA[TR.ori]?TR.des:TR.ori)-stkEn(D.items[x],EXTRA[TR.ori]?TR.des:TR.ori));
+  if(H.length>20){ toast(H.length+' resultados, muestro 20. Escribe más palabras.',2500); H=H.slice(0,20) }
+  beep(!!H.length);
+  $('tRes').innerHTML=H.length?H.map(tTarjeta).join(''):`<div class="art"><span class="badge">NO EXISTE</span><b>${q}</b><p class="mut">No está en Profit. Para trasladarlo primero hay que crearlo allá.</p></div>`;
+  if(H.length===1) setTimeout(()=>{ const i=$('tq_'+H[0]); if(i) i.focus() },50);
+}
+function tTarjeta(k){
+  const a=D.items[k], co=a[D.i.co], ya=TR.items.find(x=>x.co===co), mov=EXTRA[TR.ori]?0:tMovido(co,TR.ori);
+  return `<div class="art"><span class="mut">${co} · ${a[D.i.barra]||'sin barra'} · ${a[D.i.uni]}</span><h3>${a[D.i.des]}</h3>
+  <div class="stk">${D.almacenes.map(al=>`<div class="${al===TR.ori?'sel':''}"><b class="${stkEn(a,al)<0?'neg':''}">${fmt(stkEn(a,al))}</b>${al}</div>`).join('')}</div>
+  ${mov?`<p class="mut">Con los traslados que faltan por cargar en Profit, en ${TR.ori} quedan ${fmt(stkEn(a,TR.ori)+mov)}.</p>`:''}
+  ${ya?`<p class="mut">Ya está en este traslado con ${fmt(ya.qty)}. Lo que pongas lo reemplaza.</p>`:''}
+  <div class="row"><input id="tq_${k}" type="text" inputmode="decimal" autocomplete="off" placeholder="Cantidad (ej: 12×6+4)" oninput="calcPrev('tq_${k}')" onkeydown="if(event.key==='Enter')tAgregar(${k})"><button class="bp" style="flex:0 0 110px" onclick="tAgregar(${k})">Agregar</button></div>${teclado('tq_'+k,Number(a[D.i.eq])||0)}</div>`;
+}
+function tAgregar(k){
+  const a=D.items[k], co=a[D.i.co], v=evalCant($('tq_'+k).value), i=TR.items.findIndex(x=>x.co===co), ant=i<0?null:TR.items[i];
+  if(isNaN(v)||v<=0) return toast('Escribe una cantidad mayor que cero');
+  const lleva=ant?ant.lleva:D.i.lin>=0&&a[D.i.lin]===LIN_SERIAL;
+  if(lleva&&v%1) return toast('Con seriales la cantidad debe ser un número entero',2500);
+  if(ant&&ant.ser.length>v) return toast('Ya tiene '+ant.ser.length+' seriales: quita los que sobran primero',3000);
+  const disp=stkEn(a,TR.ori)+tMovido(co,TR.ori);
+  if(!EXTRA[TR.ori]&&v>disp&&!confirm('⚠️ '+a[D.i.des]+'\n\nVas a sacar '+fmt(v)+' de '+TR.ori+', pero ahí hay '+fmt(disp)+' disponibles según el sistema.\n\n¿Agregar de todas formas?')) return;
+  const con=tContando(co);
+  if(con.length&&!confirm('⚠️ '+a[D.i.des]+'\n\nSe contó hace poco en '+con.join(' y ')+' y el ajuste no está hecho. Si lo mueves ahora, el conteo puede dar una diferencia falsa.\n\n¿Agregar de todas formas?')) return;
+  const x={co,barra:a[D.i.barra],des:a[D.i.des],qty:v,lleva,ser:ant?ant.ser:[]}; if(i<0) TR.items.push(x); else TR.items[i]=x;
+  tGuardar(); beep(true); toast('✔ '+fmt(v)+' · '+x.des.slice(0,28)); $('tRes').innerHTML=''; $('tBus').value=''; tPintarNuevo();
+}
+function tQuitar(i){ if(TR.int||!confirm('¿Quitar '+TR.items[i].des+'?')) return; cerrarCam(); TR.items.splice(i,1); tGuardar(); tPintarNuevo() }
+function tLleva(i,si){ const x=TR.items[i]; if(TR.int) return tPintarNuevo();
+  if(si&&x.qty%1){ toast('Con seriales la cantidad debe ser un número entero',2500); return tPintarNuevo() }
+  if(!si&&x.ser.length&&!confirm('Se borran los '+x.ser.length+' seriales que ya pusiste. ¿Seguir?')) return tPintarNuevo();
+  x.lleva=si; if(!si) x.ser=[]; tGuardar(); tPintarNuevo() }
+function tSerial(i,txt){
+  const x=TR.items[i], s=cs(txt); if(!x||TR.int||!s) return false;
+  const mal=m=>{ beep(false); toast(m,2500); return false };
+  if(!/^[A-Z0-9][A-Z0-9\-\/.]{2,39}$/.test(s)) return mal('Ese serial no es válido');
+  if(nz(s)===nz(x.barra)||nz(s)===nz(x.co)) return mal('Ese es el código del producto, no el serial');
+  if(x.ser.includes(s)) return mal('Ese serial ya está puesto');
+  if(x.ser.length>=x.qty) return mal('Ya están los '+fmt(x.qty)+' seriales');
+  x.ser.push(s); tGuardar(); beep(true); toast('✔ Serial '+x.ser.length+' de '+fmt(x.qty)); if(x.ser.length>=x.qty) cerrarCam(); tPintarNuevo(); return true;
+}
+function tSerEscrito(i){ const e=$('ts_'+i); if(tSerial(i,e.value)){ const n=$('ts_'+i); if(n) n.focus() } }
+function tSerQuitar(i,j){ if(TR.int) return; TR.items[i].ser.splice(j,1); tGuardar(); tPintarNuevo() }
+const chip=(t,x)=>`<span style="display:inline-block;background:var(--gr);border-radius:8px;padding:5px 8px;margin:4px 4px 0 0;font-size:13px">${t}${x||''}</span>`;
+function tPintarNuevo(){
+  const n=TR.items.length, b=TR.int;
+  $('tTit').textContent=n?n+(n===1?' producto':' productos')+' · '+nomA(TR.ori)+' a '+TR.des:'Productos del traslado';
+  ['tOri','tDes','tNota','tBus','tbCam'].forEach(i=>$(i).disabled=b); $('tVac').classList.toggle('hide',b||!n);
+  $('tEnv').textContent=tOcup?'Registrando…':b?'Reintentar':'Registrar traslado'; $('tEnv').disabled=tOcup||!n;  $('tEnv').style.opacity=tOcup||!n?.5:1;
+  $('tLis').innerHTML=(b&&!tOcup?'<p style="color:var(--rj);font-size:14px"><b>No sé si este traslado llegó a registrarse.</b> No lo armes otra vez: pulsa Reintentar cuando tengas señal. No se duplica.</p>':'')+(n?TR.items.map((x,i)=>`<div style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px">
+    <div style="display:flex;justify-content:space-between;gap:8px"><div>${lim(x.des)}<br><span class="mut">${lim(x.co)}</span></div><div class="q" style="font-weight:800;text-align:right">${fmt(x.qty)}${b?'':`<br><a href="#" class="mut" onclick="tQuitar(${i});return false">quitar</a>`}</div></div>
+    ${x.lleva?`<div><b class="${x.ser.length===x.qty?'':'neg'}">Seriales: ${x.ser.length} de ${fmt(x.qty)}</b><div>${x.ser.map((s,j)=>chip(lim(s),b?'':` <a href="#" aria-label="Quitar serial" onclick="tSerQuitar(${i},${j});return false" class="neg">✕</a>`)).join('')}</div>
+      ${!b&&x.ser.length<x.qty?`<div class="row" style="margin-top:6px"><input id="ts_${i}" placeholder="Serial" autocomplete="off" autocapitalize="characters" onkeydown="if(event.key==='Enter')tSerEscrito(${i})"><button class="bg" style="flex:0 0 52px" aria-label="Agregar serial" onclick="tSerEscrito(${i})">＋</button><button class="bn" style="flex:0 0 52px" aria-label="Escanear seriales" onclick="serDe=${i};tCamara('tser')">📷</button></div>`:''}</div>`:''}
+    ${b?'':`<label style="display:flex;align-items:center;gap:8px;font-weight:400"><input type="checkbox" style="width:20px;height:20px" ${x.lleva?'':'checked'} onchange="tLleva(${i},!this.checked)"> No lleva serial</label>`}</div>`).join(''):'<p class="mut">Escanea o busca un producto para agregarlo.</p>');
+}
+function tVaciar(){ if(TR.int||!confirm('¿Vaciar este traslado? No se ha registrado.')) return; const o=TR.ori,d=TR.des; TR=tNuevo(); TR.ori=o; TR.des=d; tGuardar(); $('tNota').value=''; $('tRes').innerHTML=''; tPintarNuevo() }
+async function tEnviar(){
+  if(tOcup||!TR.items.length) return;
+  if(TR.ori===TR.des) return toast('El almacén de salida y el de llegada son el mismo',2800);
+  const f=TR.items.find(x=>x.lleva&&x.ser.length!==x.qty); if(f) return toast('Faltan seriales de '+f.des.slice(0,40)+'. Si no lleva, marca "No lleva serial".',4000);
+  if(!sesOk()) return pedirEntrada('Entra para registrar el traslado. Lo que armaste no se pierde.');
+  const T=TR, und=T.items.reduce((s,x)=>s+x.qty,0);
+  if(!T.int&&!confirm('REGISTRAR TRASLADO\nDe '+nomA(T.ori)+' a '+T.des+'\n'+T.items.length+' productos · '+fmt(und)+' unidades\n\n¿Registrar?')) return;
+  tOcup=true; T.int=true; tGuardar(); cerrarCam(); tPintarNuevo();
+  try{
+    const j=await api('tras_crear',{sede:CFG.sede,id:T.id,origen:T.ori,destino:T.des,nota:T.nota,items:T.items.map(x=>({co:x.co,barra:x.barra,des:x.des,qty:x.qty,ser:x.lleva?x.ser:[]}))});
+    tOcup=false; tListo(tLimpio(j.tras)); tCargar();
+  }catch(e){ tOcup=false; if(!sinRed(e)){ T.int=false; tGuardar() } toast(sinRed(e)?'Se cortó la señal. Reintenta en un momento.':lim(e.message),4500); tPintarNuevo() }
+}
+function tListo(t){ const o=TR.ori,d=TR.des; TR=tNuevo(); TR.ori=o; TR.des=d; tGuardar(); $('tNota').value=''; if(TL){ TL.lista=[t].concat(TL.lista.filter(x=>x.id!==t.id)) }
+  beep(true); toast('✔ Traslado '+t.numero+' registrado',4000); tVer(2) }
+
+// --- registrados
+const tCab=t=>`<div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:17px">${t.numero}</b><b>${nomA(t.origen)} a ${t.destino}</b></div><div class="mut">${t.usuario} · ${hora(t.fecha)}${t.nota?'<br>Nota: '+t.nota:''}</div>`;
+const tDe=id=>TL.lista.find(t=>t.id===id);
+async function tAccion(accion,d,ok){
+  if(tOcup) return; if(!sesOk()) return pedirEntrada('Entra de nuevo para continuar.');
+  tOcup=true; tPintar();
+  try{ await api(accion,Object.assign({sede:CFG.sede},d)); tOcup=false; beep(true); toast(ok,3500) }
+  catch(e){ tOcup=false; beep(false); toast(sinRed(e)?'Se cortó la señal. Actualizo para ver si quedó guardado.':lim(e.message),4500) }
+  await tCargar();
+}
+function tAnular(id){ const t=tDe(id), m=prompt('¿Por qué anulas '+t.numero+'?'); if(m===null) return; if(!m.trim()) return toast('Escribe el motivo'); tAccion('tras_anular',{id,nota:lim(m)},t.numero+' anulado') }
+function tProfit(id){ const t=tDe(id), n=prompt('Número del traslado en Profit para '+t.numero+':'); if(n===null) return; if(!/^[A-Za-z0-9-]{1,20}$/.test(n.trim())) return toast('Número inválido'); tAccion('tras_profit',{id,numero:n.trim()},'✔ '+t.numero+' cargado en Profit') }
+
+function tAprobar(id){ const t=tDe(id); if(confirm('APROBAR '+t.numero+'\nDe '+nomA(t.origen)+' a '+t.destino+'\n'+t.items.length+' productos · '+fmt(t.items.reduce((s,x)=>s+x.qty,0))+' unidades\n\nSe creará en Profit y moverá la existencia. ¿Aprobar?')) tAccion('tras_aprobar',{id},'✔ '+t.numero+' aprobado: en un minuto debe salir el número') }
+function tRetirar(id){ tAccion('tras_retirar',{id},'Aprobación retirada') }
+function tPintarHist(){
+  const L=TL?TL.lista:[];
+  $('tP2').innerHTML=!L.length?'<div class="card mut">'+(TL?'Todavía no hay traslados.':'Sin datos todavía.')+'</div>':L.map(t=>`<div class="card" ${t.estado==='ANULADO'?'style="opacity:.6"':''}>${tCab(t)}
+    <div style="margin:6px 0">${t.estado==='ANULADO'?'<span class="badge" style="background:#666">ANULADO</span>':t.profit?`<span class="badge vd">EN PROFIT: ${t.profit}</span>`:enCola(t)?'<span class="badge az">CARGANDO EN PROFIT…</span>':t.cola==='ERROR'?'<span class="badge">PROFIT NO LO ACEPTÓ</span>':'<span class="badge" style="background:#8a5a00">FALTA APROBAR</span>'}</div>
+    ${faltaProfit(t)&&t.cola==='ERROR'?`<div class="no" style="font-size:14px;margin-bottom:6px">${t.error}</div>`:''}
+    ${t.estado==='ANULADO'?`<div class="mut">Anuló ${t.anulo}: ${t.motivo}</div>`:''}
+    ${t.items.map(x=>`<div class="it"><div>${x.des}<br><span class="mut">${x.co}${x.barra?' · '+x.barra:''}</span>${x.ser.length?'<div>'+x.ser.map(s=>chip(s)).join('')+'</div>':''}</div><div class="q">${fmt(x.qty)}</div></div>`).join('')}
+    <div class="row" style="margin-top:8px"><button class="bg" style="font-size:14px" onclick="tCompartir('${t.id}')">Compartir</button>${faltaProfit(t)&&!enCola(t)&&(TL.admin||t.correo===lim(TL.correo))?`<button class="bg" style="font-size:14px" onclick="tAnular('${t.id}')">Anular</button>`:''}</div>
+    ${TL.admin&&faltaProfit(t)&&!enCola(t)?`<button class="bp" style="width:100%;margin-top:8px" onclick="tAprobar('${t.id}')">${t.cola==='ERROR'?'Intentar de nuevo':'Aprobar y cargar en Profit'}</button><div style="text-align:center;margin-top:8px"><a href="#" style="font-size:13px" onclick="tProfit('${t.id}');return false">Ya lo cargué a mano</a></div>`:''}
+    ${TL.admin&&t.cola==='APROBADO'&&faltaProfit(t)?`<div style="text-align:center;margin-top:8px"><a href="#" style="font-size:13px" onclick="tRetirar('${t.id}');return false">Retirar aprobación</a></div>`:''}</div>`).join('');
+}
+async function tCompartir(id){
+  const t=tDe(id), x='Traslado '+t.numero+' ('+nomA(t.origen)+' a '+t.destino+')\n'+(t.estado==='ANULADO'?'ANULADO: '+t.motivo:t.profit?'En Profit: '+t.profit:enCola(t)?'Cargando en Profit':'Falta aprobar')+'\nHecho por: '+t.usuario+'\n'+t.items.map(i=>'- '+i.co+' '+i.des+': '+fmt(i.qty)+(i.ser.length?'\n  Seriales: '+i.ser.join(', '):'')).join('\n')+(t.nota?'\nNota: '+t.nota:'');
+  try{ if(navigator.share&&/Android|iPhone|iPad/.test(navigator.userAgent)) await navigator.share({text:x}); else { await navigator.clipboard.writeText(x); toast('Copiado: pégalo en el grupo') } }catch(e){ if(e.name!=='AbortError') toast('No se pudo compartir') }
 }
 
 // ---------- arranque ----------
