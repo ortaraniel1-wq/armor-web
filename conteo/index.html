@@ -157,6 +157,7 @@ small.ok{color:var(--vd)}small.no{color:var(--rj)}
         <div id="tRes"></div>
       </div>
       <div class="card">
+        <div id="tEdi" class="hide" style="background:#fff3cd;border-radius:10px;padding:10px;margin-bottom:10px;font-size:14px"></div>
         <b id="tTit">Productos del traslado</b>
         <div id="tLis"></div>
         <label>Nota (opcional)</label>
@@ -613,19 +614,24 @@ async function tCargar(){
     const j=await api('tras_leer',{sede}); if(CFG.sede!==sede) return;
     TL=j; TL.lista=j.lista.map(tLimpio); TOK=true;
     // Quedó la duda de si el envío llegó: ahora se sabe.
-    if(TR.int){ const t=TL.lista.find(x=>x.id===TR.id); if(t){ tListo(t) } else { TR.int=false; tGuardar() } }
+    if(TR.int){ const t=TL.lista.find(x=>x.id===TR.id); if(t&&(!TR.edit||firma(t)===firmaTR(TR)&&t.nota===TR.nota)){ tListo(t) } else { TR.int=false; tGuardar() } }
     $('tEst').innerHTML='<small class="ok">Actualizado '+hora(Date.now())+'</small> · <a href="#" onclick="tCargar();return false">↻ Actualizar</a>';
   }catch(e){ TOK=false; $('tEst').innerHTML='<small class="no">'+(sinRed(e)?'Sin conexión: puedes armar el traslado, pero para registrarlo hace falta señal.':lim(e.message))+'</small> <a href="#" onclick="tCargar();return false">Reintentar</a>' }
   tPintar();
 }
 function tPintar(){
   // Con algo en camino a Profit, la lista se actualiza sola cada 30 s mientras se ve.
-  clearTimeout(tReloj); if(TL&&TVER===2&&TL.lista.some(enCola)) tReloj=setTimeout(()=>{ if(!document.hidden&&!tOcup&&TVER===2&&!$('p4').classList.contains('hide')) tCargar(); else tPintar() },30000);
+  clearTimeout(tReloj); if(TL&&TVER===2&&TL.lista.some(t=>enCola(t)||anulando(t))) tReloj=setTimeout(()=>{ if(!document.hidden&&!tOcup&&TVER===2&&!$('p4').classList.contains('hide')) tCargar(); else tPintar() },30000);
   const n=TL?TL.lista.filter(faltaProfit).length:0, g=TL?TL.lista.filter(guinda).length:0; $('tv2').textContent='Registrados'+(n?' ('+n+')':''); $('t4').textContent='Traslado'+(g?' ⚠'+g:'');
   if(TVER===1) tPintarNuevo(); else tPintarHist();
 }
 const faltaProfit=t=>t.estado!=='ANULADO'&&!t.profit;
 const enCola=t=>faltaProfit(t)&&(t.cola==='APROBADO'||t.cola==='CARGANDO');
+const anulando=t=>t.estado!=='ANULADO'&&/^ANULA/.test(t.cola);   // ya en Profit: el puente lo está anulando
+const mio=t=>TL.admin||t.correo===lim(TL.correo);
+// Igual que firma_ en el servidor: evita confirmar o pisar algo que otro acaba de editar.
+const firma=t=>t.origen+'>'+t.destino+';'+t.items.map(x=>x.co+':'+x.qty+':'+x.ser.join('.')).join(',');
+const firmaTR=T=>firma({origen:T.ori,destino:T.des,items:T.items.map(x=>({co:x.co,qty:x.qty,ser:x.lleva?x.ser:[]}))});
 const guinda=t=>faltaProfit(t)&&!enCola(t);   // sin confirmar o rechazado: alguien tiene que atenderlo
 const hace=f=>{ const m=Math.max(0,Math.round((Date.now()-new Date(f))/6e4)); return m<60?m+' min':m<2880?Math.round(m/60)+' h':Math.round(m/1440)+' días' };
 setInterval(()=>{ if(!document.hidden&&TL&&!tOcup&&sesOk()&&CFG.sede===SEDE_TRAS) tCargar() },300000);
@@ -633,7 +639,7 @@ let tReloj=0;
 const artDe=co=>{ for(const k of IDX.get(nz(co))||[]) if(D.items[k][D.i.co]===co) return D.items[k]; return null };
 const stkEn=(a,al)=>a?Number(a[D.cols.indexOf('stock_'+al)])||0:0;
 // Lo que entró menos lo que salió en traslados que todavía no están en Profit.
-function tMovido(co,al){ return TL?TL.lista.filter(faltaProfit).reduce((s,t)=>s+(t.destino===al?1:t.origen===al?-1:0)*t.items.filter(x=>x.co===co).reduce((q,x)=>q+x.qty,0),0):0 }
+function tMovido(co,al){ return TL?TL.lista.filter(t=>faltaProfit(t)&&!(TR.edit&&t.id===TR.id)).reduce((s,t)=>s+(t.destino===al?1:t.origen===al?-1:0)*t.items.filter(x=>x.co===co).reduce((q,x)=>q+x.qty,0),0):0 }
 function tContando(co){ if(!TL||!TL.contados) return []; return [TR.ori,TR.des].filter(al=>[al,'*'].some(k=>(TL.contados[k]||[]).includes(co))) }
 
 // --- cámara: usa el mismo lector del conteo, movido a esta pestaña
@@ -697,8 +703,9 @@ const chip=(t,x)=>`<span style="display:inline-block;background:var(--gr);border
 function tPintarNuevo(){
   const n=TR.items.length, b=TR.int;
   $('tTit').textContent=n?n+(n===1?' producto':' productos')+' · '+nomA(TR.ori)+' a '+TR.des:'Productos del traslado';
-  ['tOri','tDes','tNota','tBus','tbCam'].forEach(i=>$(i).disabled=b); $('tVac').classList.toggle('hide',b||!n);
-  $('tEnv').textContent=tOcup?'Registrando…':b?'Reintentar':'Registrar traslado'; $('tEnv').disabled=tOcup||!n;  $('tEnv').style.opacity=tOcup||!n?.5:1;
+  $('tEdi').classList.toggle('hide',!TR.edit); if(TR.edit) $('tEdi').innerHTML='<b>Editando el '+lim(TR.edit.numero)+'</b><br>Los cambios no valen hasta que los guardes.'+(b?'':' <a href="#" onclick="tDejar();return false">Dejarlo como estaba</a>');
+  ['tOri','tDes','tNota','tBus','tbCam'].forEach(i=>$(i).disabled=b); $('tVac').classList.toggle('hide',b||!n||!!TR.edit);
+  $('tEnv').textContent=tOcup?(TR.edit?'Guardando…':'Registrando…'):b?'Reintentar':TR.edit?'Guardar cambios':'Registrar traslado'; $('tEnv').disabled=tOcup||!n;  $('tEnv').style.opacity=tOcup||!n?.5:1;
   $('tLis').innerHTML=(b&&!tOcup?'<p style="color:var(--rj);font-size:14px"><b>No sé si este traslado llegó a registrarse.</b> No lo armes otra vez: pulsa Reintentar cuando tengas señal. No se duplica.</p>':'')+(n?TR.items.map((x,i)=>`<div style="padding:10px 0;border-bottom:1px solid #eee;font-size:14px">
     <div style="display:flex;justify-content:space-between;gap:8px"><div>${lim(x.des)}<br><span class="mut">${lim(x.co)}</span></div><div class="q" style="font-weight:800;text-align:right">${fmt(x.qty)}${b?'':`<br><a href="#" class="mut" onclick="tQuitar(${i});return false">quitar</a>`}</div></div>
     ${x.lleva?`<div><b class="${x.ser.length===x.qty?'':'neg'}">Seriales: ${x.ser.length} de ${fmt(x.qty)}</b><div>${x.ser.map((s,j)=>chip(lim(s),b?'':` <a href="#" aria-label="Quitar serial" onclick="tSerQuitar(${i},${j});return false" class="neg">✕</a>`)).join('')}</div>
@@ -712,16 +719,28 @@ async function tEnviar(){
   const f=TR.items.find(x=>x.lleva&&x.ser.length!==x.qty); if(f) return toast('Faltan seriales de '+f.des.slice(0,40)+'. Si no lleva, marca "No lleva serial".',4000);
   if(!sesOk()) return pedirEntrada('Entra para registrar el traslado. Lo que armaste no se pierde.');
   const T=TR, und=T.items.reduce((s,x)=>s+x.qty,0);
-  if(!T.int&&!confirm('REGISTRAR TRASLADO\nDe '+nomA(T.ori)+' a '+T.des+'\n'+T.items.length+' productos · '+fmt(und)+' unidades\n\n¿Registrar?')) return;
+  if(!T.int&&!confirm((T.edit?'GUARDAR CAMBIOS DEL '+T.edit.numero:'REGISTRAR TRASLADO')+'\nDe '+nomA(T.ori)+' a '+T.des+'\n'+T.items.length+' productos · '+fmt(und)+' unidades\n\n'+(T.edit?'¿Guardar?':'¿Registrar?'))) return;
   tOcup=true; T.int=true; tGuardar(); cerrarCam(); tPintarNuevo();
   try{
-    const j=await api('tras_crear',{sede:CFG.sede,id:T.id,origen:T.ori,destino:T.des,nota:T.nota,items:T.items.map(x=>({co:x.co,barra:x.barra,des:x.des,qty:x.qty,ser:x.lleva?x.ser:[]}))});
+    const j=await api(T.edit?'tras_editar':'tras_crear',{sede:CFG.sede,id:T.id,visto:T.edit?T.edit.visto:undefined,origen:T.ori,destino:T.des,nota:T.nota,items:T.items.map(x=>({co:x.co,barra:x.barra,des:x.des,qty:x.qty,ser:x.lleva?x.ser:[]}))});
     tOcup=false; const t=tLimpio(j.tras); tListo(t);
-    if(guinda(t)&&confirm('✔ '+t.numero+' registrado.\n\n¿Confirmarlo ahora?\nSi no lo confirmas, no entra a Profit y queda pendiente.')) return tAccion('tras_aprobar',{id:t.id},'✔ '+t.numero+' confirmado: en un minuto debe salir el número');
+    if(guinda(t)&&confirm('✔ '+t.numero+(T.edit?' cambiado':' registrado')+'.\n\n¿Confirmarlo ahora?\nSi no lo confirmas, no entra a Profit y queda pendiente.')) return tAccion('tras_aprobar',{id:t.id,visto:firma(t)},'✔ '+t.numero+' confirmado: en un minuto debe salir el número');
     tCargar();
   }catch(e){ tOcup=false; if(!sinRed(e)){ T.int=false; tGuardar() } toast(sinRed(e)?'Se cortó la señal. Reintenta en un momento.':lim(e.message),4500); tPintarNuevo() }
 }
-function tListo(t){ const o=TR.ori,d=TR.des; TR=tNuevo(); TR.ori=o; TR.des=d; tGuardar(); $('tNota').value=''; if(TL){ TL.lista=[t].concat(TL.lista.filter(x=>x.id!==t.id)) }
+// --- editar uno que no se ha confirmado. Lo que se estaba armando se guarda aparte y vuelve al terminar.
+const kOtro=()=>kTras()+'|otro';
+function tEditar(id){
+  const t=tDe(id); if(TR.int) return toast('Primero termina el envío que quedó en duda (pestaña Nuevo)',3000);
+  if(!TR.edit) ls(kOtro(),TR);
+  TR={id:t.id,ori:t.origen,des:t.destino,nota:t.nota,int:false,edit:{numero:t.numero,visto:firma(t)},items:t.items.map(x=>({co:x.co,barra:x.barra,des:x.des,qty:x.qty,lleva:x.ser.length>0,ser:x.ser.slice()}))};
+  tGuardar(); tPonerCampos(); tVer(1); scrollTo(0,0);
+}
+function tPonerCampos(){ $('tOri').value=TR.ori; $('tDes').value=TR.des; $('tNota').value=TR.nota; $('tRes').innerHTML=''; $('tBus').value='' }
+function tVolver(){ TR=ls(kOtro())||tNuevo(); if(!TR.des) TR.des=D.almacenes.find(a=>a!==TR.ori); ls(kOtro(),null); tGuardar(); tPonerCampos() }
+function tDejar(){ if(TR.int||!confirm('¿Dejar el '+TR.edit.numero+' como estaba? Se pierden los cambios.')) return; cerrarCam(); tVolver(); tVer(2) }
+function tListo(t){ if(TR.edit){ tVolver(); if(TL) TL.lista=TL.lista.map(x=>x.id===t.id?t:x); beep(true); toast('✔ '+t.numero+' guardado con los cambios',4000); return tVer(2) }
+  const o=TR.ori,d=TR.des; TR=tNuevo(); TR.ori=o; TR.des=d; tGuardar(); $('tNota').value=''; if(TL){ TL.lista=[t].concat(TL.lista.filter(x=>x.id!==t.id)) }
   beep(true); toast('✔ Traslado '+t.numero+' registrado',4000); tVer(2) }
 
 // --- registrados
@@ -735,24 +754,27 @@ async function tAccion(accion,d,ok){
   await tCargar();
 }
 function tAnular(id){ const t=tDe(id), m=prompt('¿Por qué anulas '+t.numero+'?'); if(m===null) return; if(!m.trim()) return toast('Escribe el motivo'); tAccion('tras_anular',{id,nota:lim(m)},t.numero+' anulado') }
+function tAnularP(id){ const t=tDe(id); if(!confirm('ANULAR '+t.numero+' EN PROFIT ('+t.profit+')\n\nLa mercancía vuelve de '+t.destino+' a '+nomA(t.origen)+' en el sistema. Si ya la movieron, hay que regresarla también.\n\n¿Anular?')) return;
+  const m=prompt('¿Por qué anulas '+t.numero+'?'); if(m===null) return; if(!m.trim()) return toast('Escribe el motivo'); tAccion('tras_anular',{id,nota:lim(m)},t.numero+': en un minuto debe salir anulado') }
 function tProfit(id){ const t=tDe(id), n=prompt('Número del traslado en Profit para '+t.numero+':'); if(n===null) return; if(!/^[A-Za-z0-9-]{1,20}$/.test(n.trim())) return toast('Número inválido'); tAccion('tras_profit',{id,numero:n.trim()},'✔ '+t.numero+' cargado en Profit') }
 
-function tAprobar(id){ const t=tDe(id); if(confirm('CONFIRMAR '+t.numero+'\nDe '+nomA(t.origen)+' a '+t.destino+'\n'+t.items.length+' productos · '+fmt(t.items.reduce((s,x)=>s+x.qty,0))+' unidades\n\nSe creará en Profit y moverá la existencia. Queda registrado que lo confirmaste tú. ¿Confirmar?')) tAccion('tras_aprobar',{id},'✔ '+t.numero+' confirmado: en un minuto debe salir el número') }
+function tAprobar(id){ const t=tDe(id); if(confirm('CONFIRMAR '+t.numero+'\nDe '+nomA(t.origen)+' a '+t.destino+'\n'+t.items.length+' productos · '+fmt(t.items.reduce((s,x)=>s+x.qty,0))+' unidades\n\nSe creará en Profit y moverá la existencia. Queda registrado que lo confirmaste tú. ¿Confirmar?')) tAccion('tras_aprobar',{id,visto:firma(t)},'✔ '+t.numero+' confirmado: en un minuto debe salir el número') }
 function tRetirar(id){ tAccion('tras_retirar',{id},'Confirmación retirada') }
 function tPintarHist(){
   const L=TL?TL.lista.filter(guinda).reverse().concat(TL.lista.filter(t=>!guinda(t))):[], g=L.filter(guinda).length;   // primero lo pendiente, lo más viejo arriba
   $('tP2').innerHTML=!L.length?'<div class="card mut">'+(TL?'Todavía no hay traslados.':'Sin datos todavía.')+'</div>':(g?`<div class="card" style="background:#d62828;color:#fff;font-weight:700">⚠ ${g===1?'Hay 1 traslado':'Hay '+g+' traslados'} sin entrar a Profit. ${g===1?'Confírmalo o anúlalo':'Confírmalos o anúlalos'}.</div>`:'')+L.map(t=>`<div class="card" ${t.estado==='ANULADO'?'style="opacity:.6"':''}>${tCab(t)}
-    <div style="margin:6px 0">${t.estado==='ANULADO'?'<span class="badge" style="background:#666">ANULADO</span>':t.profit?`<span class="badge vd">EN PROFIT: ${t.profit}</span>`:enCola(t)?'<span class="badge az">CARGANDO EN PROFIT…</span>':t.cola==='ERROR'?'<span class="badge">PROFIT NO LO ACEPTÓ</span>':`<span class="badge">SIN CONFIRMAR · hace ${hace(t.fecha)}</span>`}</div>
+    <div style="margin:6px 0">${t.estado==='ANULADO'?'<span class="badge" style="background:#666">ANULADO</span>':anulando(t)?`<span class="badge az">ANULANDO EN PROFIT…</span> <span class="mut">${t.profit}</span>`:t.profit?`<span class="badge vd">EN PROFIT: ${t.profit}</span>`:enCola(t)?'<span class="badge az">CARGANDO EN PROFIT…</span>':t.cola==='ERROR'?'<span class="badge">PROFIT NO LO ACEPTÓ</span>':`<span class="badge">SIN CONFIRMAR · hace ${hace(t.fecha)}</span>`}</div>
     ${t.aprobo?`<div class="mut">Confirmó ${t.aprobo}${t.confirmado?' · '+hora(t.confirmado):''}</div>`:''}
     ${faltaProfit(t)&&t.cola==='ERROR'?`<div class="no" style="font-size:14px;margin-bottom:6px">${t.error}</div>`:''}
-    ${t.estado==='ANULADO'?`<div class="mut">Anuló ${t.anulo}: ${t.motivo}</div>`:''}
+    ${t.profit&&t.error&&t.estado!=='ANULADO'?`<div class="no" style="font-size:14px;margin-bottom:6px">No se pudo anular: ${t.error}</div>`:''}
+    ${t.estado==='ANULADO'||anulando(t)?`<div class="mut">Anuló ${t.anulo}: ${t.motivo}${t.estado==='ANULADO'&&t.profit?' · En Profit: '+t.profit:''}</div>`:''}
     ${t.items.map(x=>`<div class="it"><div>${x.des}<br><span class="mut">${x.co}${x.barra?' · '+x.barra:''}</span>${x.ser.length?'<div>'+x.ser.map(s=>chip(s)).join('')+'</div>':''}</div><div class="q">${fmt(x.qty)}</div></div>`).join('')}
-    <div class="row" style="margin-top:8px"><button class="bg" style="font-size:14px" onclick="tCompartir('${t.id}')">Compartir</button>${faltaProfit(t)&&!enCola(t)&&(TL.admin||t.correo===lim(TL.correo))?`<button class="bg" style="font-size:14px" onclick="tAnular('${t.id}')">Anular</button>`:''}</div>
+    <div class="row" style="margin-top:8px"><button class="bg" style="font-size:14px" onclick="tCompartir('${t.id}')">Compartir</button>${guinda(t)&&mio(t)?`<button class="bg" style="font-size:14px" onclick="tEditar('${t.id}')">Editar</button><button class="bg" style="font-size:14px" onclick="tAnular('${t.id}')">Anular</button>`:''}${TL.admin&&t.profit&&t.estado!=='ANULADO'&&!anulando(t)?`<button class="bg" style="font-size:14px" onclick="tAnularP('${t.id}')">Anular</button>`:''}</div>
     ${guinda(t)?`<button class="bp" style="width:100%;margin-top:8px" onclick="tAprobar('${t.id}')">${t.cola==='ERROR'?'Intentar de nuevo':'Confirmar traslado'}</button>${TL.admin?`<div style="text-align:center;margin-top:8px"><a href="#" style="font-size:13px" onclick="tProfit('${t.id}');return false">Ya lo cargué a mano</a></div>`:''}`:''}
     ${TL.admin&&t.cola==='APROBADO'&&faltaProfit(t)?`<div style="text-align:center;margin-top:8px"><a href="#" style="font-size:13px" onclick="tRetirar('${t.id}');return false">Retirar confirmación</a></div>`:''}</div>`).join('');
 }
 async function tCompartir(id){
-  const t=tDe(id), x='Traslado '+t.numero+' ('+nomA(t.origen)+' a '+t.destino+')\n'+(t.estado==='ANULADO'?'ANULADO: '+t.motivo:t.profit?'En Profit: '+t.profit:enCola(t)?'Cargando en Profit':'SIN CONFIRMAR')+'\nHecho por: '+t.usuario+(t.aprobo?'\nConfirmado por: '+t.aprobo:'')+'\n'+t.items.map(i=>'- '+i.co+' '+i.des+': '+fmt(i.qty)+(i.ser.length?'\n  Seriales: '+i.ser.join(', '):'')).join('\n')+(t.nota?'\nNota: '+t.nota:'');
+  const t=tDe(id), x='Traslado '+t.numero+' ('+nomA(t.origen)+' a '+t.destino+')\n'+(t.estado==='ANULADO'?'ANULADO: '+t.motivo:anulando(t)?'Anulando en Profit: '+t.profit:t.profit?'En Profit: '+t.profit:enCola(t)?'Cargando en Profit':'SIN CONFIRMAR')+'\nHecho por: '+t.usuario+(t.aprobo?'\nConfirmado por: '+t.aprobo:'')+'\n'+t.items.map(i=>'- '+i.co+' '+i.des+': '+fmt(i.qty)+(i.ser.length?'\n  Seriales: '+i.ser.join(', '):'')).join('\n')+(t.nota?'\nNota: '+t.nota:'');
   try{ if(navigator.share&&/Android|iPhone|iPad/.test(navigator.userAgent)) await navigator.share({text:x}); else { await navigator.clipboard.writeText(x); toast('Copiado: pégalo en el grupo') } }catch(e){ if(e.name!=='AbortError') toast('No se pudo compartir') }
 }
 
