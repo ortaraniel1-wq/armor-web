@@ -598,14 +598,15 @@ const tNuevo=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2
 const tGuardar=()=>ls(kTras(),TR);
 const cs=s=>lim(s).replace(/[\s:*?]/g,'').toUpperCase();
 function tPreparar(){
-  const si=CFG.sede===SEDE_TRAS&&D.almacenes.length>1; $('t4').classList.toggle('hide',!si); TL=null; TOK=false; if(!si) return;
+  const si=CFG.sede===SEDE_TRAS&&D.almacenes.length>1; $('t4').classList.toggle('hide',!si); $('t4').textContent='Traslado'; TL=null; TOK=false; if(!si) return;
+  setTimeout(()=>{ if(!TL&&sesOk()) tCargar() },800);   // para avisar en la pestaña si hay traslados sin confirmar
   TR=ls(kTras())||tNuevo(); if(!TR.des) TR.des=D.almacenes.find(a=>a!==TR.ori);
   const op=D.almacenes.map(a=>`<option>${lim(a)}</option>`).join(''); $('tOri').innerHTML=op+Object.keys(EXTRA).map(a=>`<option value="${a}">${EXTRA[a]}</option>`).join(''); $('tDes').innerHTML=op; $('tRes').innerHTML='';
 }
 function tAbrir(){ $('tOri').value=TR.ori; $('tDes').value=TR.des; $('tNota').value=TR.nota; tVer(TVER); tCargar() }
 function tVer(n){ TVER=n; cerrarCam(); [1,2].forEach(i=>{ $('tP'+i).classList.toggle('hide',i!==n); $('tv'+i).classList.toggle('on',i===n) }); tPintar() }
 function tCampo(){ if(TR.int) return tAbrir(); TR.ori=$('tOri').value; TR.des=$('tDes').value; TR.nota=lim($('tNota').value); tGuardar(); tPintarNuevo() }
-function tLimpio(t){ ['numero','fecha','origen','destino','estado','usuario','correo','nota','anulo','motivo','profit','cola','aprobo','error'].forEach(c=>t[c]=lim(t[c])); t.id=String(t.id).replace(/[^a-z0-9]/g,'');
+function tLimpio(t){ ['numero','fecha','origen','destino','estado','usuario','correo','nota','anulo','motivo','profit','cola','aprobo','confirmado','error'].forEach(c=>t[c]=lim(t[c])); t.id=String(t.id).replace(/[^a-z0-9]/g,'');
   t.items.forEach(x=>{ x.co=lim(x.co); x.barra=lim(x.barra); x.des=lim(x.des); x.n=Number(x.n); x.qty=Number(x.qty); x.ser=x.ser.map(cs) }); return t }
 async function tCargar(){
   const sede=CFG.sede; $('tEst').textContent='Actualizando…';
@@ -621,11 +622,14 @@ async function tCargar(){
 function tPintar(){
   // Con algo en camino a Profit, la lista se actualiza sola cada 30 s mientras se ve.
   clearTimeout(tReloj); if(TL&&TVER===2&&TL.lista.some(enCola)) tReloj=setTimeout(()=>{ if(!document.hidden&&!tOcup&&TVER===2&&!$('p4').classList.contains('hide')) tCargar(); else tPintar() },30000);
-  const n=TL?TL.lista.filter(faltaProfit).length:0; $('tv2').textContent='Registrados'+(n?' ('+n+')':'');
+  const n=TL?TL.lista.filter(faltaProfit).length:0, g=TL?TL.lista.filter(guinda).length:0; $('tv2').textContent='Registrados'+(n?' ('+n+')':''); $('t4').textContent='Traslado'+(g?' ⚠'+g:'');
   if(TVER===1) tPintarNuevo(); else tPintarHist();
 }
 const faltaProfit=t=>t.estado!=='ANULADO'&&!t.profit;
 const enCola=t=>faltaProfit(t)&&(t.cola==='APROBADO'||t.cola==='CARGANDO');
+const guinda=t=>faltaProfit(t)&&!enCola(t);   // sin confirmar o rechazado: alguien tiene que atenderlo
+const hace=f=>{ const m=Math.max(0,Math.round((Date.now()-new Date(f))/6e4)); return m<60?m+' min':m<2880?Math.round(m/60)+' h':Math.round(m/1440)+' días' };
+setInterval(()=>{ if(!document.hidden&&TL&&!tOcup&&sesOk()&&CFG.sede===SEDE_TRAS) tCargar() },300000);
 let tReloj=0;
 const artDe=co=>{ for(const k of IDX.get(nz(co))||[]) if(D.items[k][D.i.co]===co) return D.items[k]; return null };
 const stkEn=(a,al)=>a?Number(a[D.cols.indexOf('stock_'+al)])||0:0;
@@ -713,7 +717,9 @@ async function tEnviar(){
   tOcup=true; T.int=true; tGuardar(); cerrarCam(); tPintarNuevo();
   try{
     const j=await api('tras_crear',{sede:CFG.sede,id:T.id,origen:T.ori,destino:T.des,nota:T.nota,items:T.items.map(x=>({co:x.co,barra:x.barra,des:x.des,qty:x.qty,ser:x.lleva?x.ser:[]}))});
-    tOcup=false; tListo(tLimpio(j.tras)); tCargar();
+    tOcup=false; const t=tLimpio(j.tras); tListo(t);
+    if(guinda(t)&&confirm('✔ '+t.numero+' registrado.\n\n¿Confirmarlo ahora?\nSi no lo confirmas, no entra a Profit y queda pendiente.')) return tAccion('tras_aprobar',{id:t.id},'✔ '+t.numero+' confirmado: en un minuto debe salir el número');
+    tCargar();
   }catch(e){ tOcup=false; if(!sinRed(e)){ T.int=false; tGuardar() } toast(sinRed(e)?'Se cortó la señal. Reintenta en un momento.':lim(e.message),4500); tPintarNuevo() }
 }
 function tListo(t){ const o=TR.ori,d=TR.des; TR=tNuevo(); TR.ori=o; TR.des=d; tGuardar(); $('tNota').value=''; if(TL){ TL.lista=[t].concat(TL.lista.filter(x=>x.id!==t.id)) }
@@ -732,21 +738,22 @@ async function tAccion(accion,d,ok){
 function tAnular(id){ const t=tDe(id), m=prompt('¿Por qué anulas '+t.numero+'?'); if(m===null) return; if(!m.trim()) return toast('Escribe el motivo'); tAccion('tras_anular',{id,nota:lim(m)},t.numero+' anulado') }
 function tProfit(id){ const t=tDe(id), n=prompt('Número del traslado en Profit para '+t.numero+':'); if(n===null) return; if(!/^[A-Za-z0-9-]{1,20}$/.test(n.trim())) return toast('Número inválido'); tAccion('tras_profit',{id,numero:n.trim()},'✔ '+t.numero+' cargado en Profit') }
 
-function tAprobar(id){ const t=tDe(id); if(confirm('APROBAR '+t.numero+'\nDe '+nomA(t.origen)+' a '+t.destino+'\n'+t.items.length+' productos · '+fmt(t.items.reduce((s,x)=>s+x.qty,0))+' unidades\n\nSe creará en Profit y moverá la existencia. ¿Aprobar?')) tAccion('tras_aprobar',{id},'✔ '+t.numero+' aprobado: en un minuto debe salir el número') }
-function tRetirar(id){ tAccion('tras_retirar',{id},'Aprobación retirada') }
+function tAprobar(id){ const t=tDe(id); if(confirm('CONFIRMAR '+t.numero+'\nDe '+nomA(t.origen)+' a '+t.destino+'\n'+t.items.length+' productos · '+fmt(t.items.reduce((s,x)=>s+x.qty,0))+' unidades\n\nSe creará en Profit y moverá la existencia. Queda registrado que lo confirmaste tú. ¿Confirmar?')) tAccion('tras_aprobar',{id},'✔ '+t.numero+' confirmado: en un minuto debe salir el número') }
+function tRetirar(id){ tAccion('tras_retirar',{id},'Confirmación retirada') }
 function tPintarHist(){
-  const L=TL?TL.lista:[];
-  $('tP2').innerHTML=!L.length?'<div class="card mut">'+(TL?'Todavía no hay traslados.':'Sin datos todavía.')+'</div>':L.map(t=>`<div class="card" ${t.estado==='ANULADO'?'style="opacity:.6"':''}>${tCab(t)}
-    <div style="margin:6px 0">${t.estado==='ANULADO'?'<span class="badge" style="background:#666">ANULADO</span>':t.profit?`<span class="badge vd">EN PROFIT: ${t.profit}</span>`:enCola(t)?'<span class="badge az">CARGANDO EN PROFIT…</span>':t.cola==='ERROR'?'<span class="badge">PROFIT NO LO ACEPTÓ</span>':'<span class="badge" style="background:#8a5a00">FALTA APROBAR</span>'}</div>
+  const L=TL?TL.lista.filter(guinda).reverse().concat(TL.lista.filter(t=>!guinda(t))):[], g=L.filter(guinda).length;   // primero lo pendiente, lo más viejo arriba
+  $('tP2').innerHTML=!L.length?'<div class="card mut">'+(TL?'Todavía no hay traslados.':'Sin datos todavía.')+'</div>':(g?`<div class="card" style="background:#d62828;color:#fff;font-weight:700">⚠ ${g===1?'Hay 1 traslado':'Hay '+g+' traslados'} sin entrar a Profit. ${g===1?'Confírmalo o anúlalo':'Confírmalos o anúlalos'}.</div>`:'')+L.map(t=>`<div class="card" ${t.estado==='ANULADO'?'style="opacity:.6"':''}>${tCab(t)}
+    <div style="margin:6px 0">${t.estado==='ANULADO'?'<span class="badge" style="background:#666">ANULADO</span>':t.profit?`<span class="badge vd">EN PROFIT: ${t.profit}</span>`:enCola(t)?'<span class="badge az">CARGANDO EN PROFIT…</span>':t.cola==='ERROR'?'<span class="badge">PROFIT NO LO ACEPTÓ</span>':`<span class="badge">SIN CONFIRMAR · hace ${hace(t.fecha)}</span>`}</div>
+    ${t.aprobo?`<div class="mut">Confirmó ${t.aprobo}${t.confirmado?' · '+hora(t.confirmado):''}</div>`:''}
     ${faltaProfit(t)&&t.cola==='ERROR'?`<div class="no" style="font-size:14px;margin-bottom:6px">${t.error}</div>`:''}
     ${t.estado==='ANULADO'?`<div class="mut">Anuló ${t.anulo}: ${t.motivo}</div>`:''}
     ${t.items.map(x=>`<div class="it"><div>${x.des}<br><span class="mut">${x.co}${x.barra?' · '+x.barra:''}</span>${x.ser.length?'<div>'+x.ser.map(s=>chip(s)).join('')+'</div>':''}</div><div class="q">${fmt(x.qty)}</div></div>`).join('')}
     <div class="row" style="margin-top:8px"><button class="bg" style="font-size:14px" onclick="tCompartir('${t.id}')">Compartir</button>${faltaProfit(t)&&!enCola(t)&&(TL.admin||t.correo===lim(TL.correo))?`<button class="bg" style="font-size:14px" onclick="tAnular('${t.id}')">Anular</button>`:''}</div>
-    ${TL.admin&&faltaProfit(t)&&!enCola(t)?`<button class="bp" style="width:100%;margin-top:8px" onclick="tAprobar('${t.id}')">${t.cola==='ERROR'?'Intentar de nuevo':'Aprobar y cargar en Profit'}</button><div style="text-align:center;margin-top:8px"><a href="#" style="font-size:13px" onclick="tProfit('${t.id}');return false">Ya lo cargué a mano</a></div>`:''}
-    ${TL.admin&&t.cola==='APROBADO'&&faltaProfit(t)?`<div style="text-align:center;margin-top:8px"><a href="#" style="font-size:13px" onclick="tRetirar('${t.id}');return false">Retirar aprobación</a></div>`:''}</div>`).join('');
+    ${guinda(t)?`<button class="bp" style="width:100%;margin-top:8px" onclick="tAprobar('${t.id}')">${t.cola==='ERROR'?'Intentar de nuevo':'Confirmar traslado'}</button>${TL.admin?`<div style="text-align:center;margin-top:8px"><a href="#" style="font-size:13px" onclick="tProfit('${t.id}');return false">Ya lo cargué a mano</a></div>`:''}`:''}
+    ${TL.admin&&t.cola==='APROBADO'&&faltaProfit(t)?`<div style="text-align:center;margin-top:8px"><a href="#" style="font-size:13px" onclick="tRetirar('${t.id}');return false">Retirar confirmación</a></div>`:''}</div>`).join('');
 }
 async function tCompartir(id){
-  const t=tDe(id), x='Traslado '+t.numero+' ('+nomA(t.origen)+' a '+t.destino+')\n'+(t.estado==='ANULADO'?'ANULADO: '+t.motivo:t.profit?'En Profit: '+t.profit:enCola(t)?'Cargando en Profit':'Falta aprobar')+'\nHecho por: '+t.usuario+'\n'+t.items.map(i=>'- '+i.co+' '+i.des+': '+fmt(i.qty)+(i.ser.length?'\n  Seriales: '+i.ser.join(', '):'')).join('\n')+(t.nota?'\nNota: '+t.nota:'');
+  const t=tDe(id), x='Traslado '+t.numero+' ('+nomA(t.origen)+' a '+t.destino+')\n'+(t.estado==='ANULADO'?'ANULADO: '+t.motivo:t.profit?'En Profit: '+t.profit:enCola(t)?'Cargando en Profit':'SIN CONFIRMAR')+'\nHecho por: '+t.usuario+(t.aprobo?'\nConfirmado por: '+t.aprobo:'')+'\n'+t.items.map(i=>'- '+i.co+' '+i.des+': '+fmt(i.qty)+(i.ser.length?'\n  Seriales: '+i.ser.join(', '):'')).join('\n')+(t.nota?'\nNota: '+t.nota:'');
   try{ if(navigator.share&&/Android|iPhone|iPad/.test(navigator.userAgent)) await navigator.share({text:x}); else { await navigator.clipboard.writeText(x); toast('Copiado: pégalo en el grupo') } }catch(e){ if(e.name!=='AbortError') toast('No se pudo compartir') }
 }
 
