@@ -1,6 +1,6 @@
 // Conteo Armor: guarda la página en el teléfono para que abra sin señal.
 // No guarda conteos ni existencias (eso lo hace la página) y no toca lo que va a Google.
-const PREFIJO='conteo2-', CACHE=PREFIJO+'2';
+const PREFIJO='conteo2-', CACHE=PREFIJO+'3';
 const BASE=['./','html5-qrcode.min.js','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(BASE.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith(PREFIJO)&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
