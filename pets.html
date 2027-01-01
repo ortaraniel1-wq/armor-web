@@ -71,7 +71,8 @@ function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;
 function cap(t){t=String(t).trim();return t===t.toUpperCase()?t.toLowerCase().replace(/(^|[\s(\/-])([a-záéíóúñ])/g,function(m,a,b){return a+b.toUpperCase()}):t}
 function fmt(v){var e=Math.round(v*100)/100;return '$'+(e%1===0?e.toLocaleString('de-DE'):e.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}))}
 var REN={'All':'Otros','Mascotas':'Otros','Calzado':'Vestimenta y Calzado','Alimentos / Dieta Barf':'Alimentos y Snacks'};
-function img(r){return BASE+'/web/image/product.template/'+r.t+'/image_512'}
+var FL=' 2609 2612 2613 2614 2615 2616 2617 2619 2621 2622 2625 2626 2628 2629 2630 2631 2632 2633 2634 2635 2636 2637 2638 2639 2640 2642 2643 2644 2646 2647 2649 2650 2651 2652 2654 2655 2656 2657 2659 2661 2662 2663 2664 2665 2668 ';
+function img(r){return FL.indexOf(' '+r.c+' ')>=0?'img/pets/c'+r.c+'.webp':BASE+'/web/image/product.template/'+r.t+'/image_512'}
 function card(r){var n=cap(r.n),u='https://wa.me/'+WA+'?text='+encodeURIComponent('Hola, vi en la web de Armor Pets el '+r.n+(r.c?' (Cód. '+r.c+')':'')+' a '+fmt(r.p)+' y quiero pedirlo.');
  return '<article class="card"><div class="plate"><img src="'+img(r)+'" loading="lazy" decoding="async" alt="'+esc(n)+'" onerror="this.onerror=null;this.src=\'img/pets/_foto.svg\';this.style.padding=\'25%\'"><span class="tag">'+fmt(r.p)+'</span></div>'+
  '<div class="body"><h3>'+esc(n)+'</h3><p class="disp">'+(r.s===1?'1 disponible':r.s+' disponibles')+'</p><a class="wa" href="'+u+'" target="_blank" rel="noopener">Pedir por WhatsApp</a></div></article>';}
